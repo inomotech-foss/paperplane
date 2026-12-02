@@ -21,21 +21,34 @@ import {
   getPaneCssWidth,
 } from "../navigation-pane";
 import type { TVersionEditorProps } from "./editor";
+import { PAGE_VERSION_COMPARE_QUERY_PARAM } from "./compare";
 import { PageVersionsMainContent } from "./main-content";
+import type { TCurrentPageDocument, TInForceVersion } from "./main-content";
 
 type Props = {
   editorComponent: React.FC<TVersionEditorProps>;
   fetchAllVersions: (pageId: string) => Promise<TPageVersion[] | undefined>;
   fetchVersionDetails: (pageId: string, versionId: string) => Promise<TPageVersion | undefined>;
+  getCurrentDocument?: () => TCurrentPageDocument | undefined;
   handleRestore: (descriptionHTML: string) => Promise<void>;
+  inForceVersion?: TInForceVersion | null;
   pageId: string;
   restoreEnabled: boolean;
   storeType: EPageStoreType;
 };
 
 export const PageVersionsOverlay = observer(function PageVersionsOverlay(props: Props) {
-  const { editorComponent, fetchAllVersions, fetchVersionDetails, handleRestore, pageId, restoreEnabled, storeType } =
-    props;
+  const {
+    editorComponent,
+    fetchAllVersions,
+    fetchVersionDetails,
+    getCurrentDocument,
+    handleRestore,
+    inForceVersion,
+    pageId,
+    restoreEnabled,
+    storeType,
+  } = props;
   // navigation
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -47,7 +60,7 @@ export const PageVersionsOverlay = observer(function PageVersionsOverlay(props: 
 
   const handleClose = useCallback(() => {
     const updatedRoute = updateQueryParams({
-      paramsToRemove: [PAGE_NAVIGATION_PANE_VERSION_QUERY_PARAM],
+      paramsToRemove: [PAGE_NAVIGATION_PANE_VERSION_QUERY_PARAM, PAGE_VERSION_COMPARE_QUERY_PARAM],
     });
     router.push(updatedRoute);
   }, [router, updateQueryParams]);
@@ -69,8 +82,10 @@ export const PageVersionsOverlay = observer(function PageVersionsOverlay(props: 
         editorComponent={editorComponent}
         fetchAllVersions={fetchAllVersions}
         fetchVersionDetails={fetchVersionDetails}
+        getCurrentDocument={getCurrentDocument}
         handleClose={handleClose}
         handleRestore={handleRestore}
+        inForceVersion={inForceVersion}
         pageId={pageId}
         restoreEnabled={restoreEnabled}
         storeType={storeType}

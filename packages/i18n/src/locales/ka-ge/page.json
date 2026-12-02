@@ -30,7 +30,10 @@
         "version_history": {
           "label": "ვერსიის ისტორია",
           "current_version": "მიმდინარე ვერსია",
-          "highlight_changes": "Highlight changes"
+          "highlight_changes": "Highlight changes",
+          "compare_with": "Compare with",
+          "compare_previous": "Previous version",
+          "compare_in_force": "Version in force"
         }
       },
       "assets": {

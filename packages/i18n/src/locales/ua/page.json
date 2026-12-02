@@ -30,7 +30,10 @@
         "version_history": {
           "label": "Історія версій",
           "current_version": "Поточна версія",
-          "highlight_changes": "Виділити зміни"
+          "highlight_changes": "Виділити зміни",
+          "compare_with": "Порівняти з",
+          "compare_previous": "Попередня версія",
+          "compare_in_force": "Чинна версія"
         }
       },
       "assets": {

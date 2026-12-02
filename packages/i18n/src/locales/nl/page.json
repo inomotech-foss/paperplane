@@ -30,7 +30,10 @@
         "version_history": {
           "label": "Versiegeschiedenis",
           "current_version": "Huidige versie",
-          "highlight_changes": "Wijzigingen markeren"
+          "highlight_changes": "Wijzigingen markeren",
+          "compare_with": "Vergelijken met",
+          "compare_previous": "Vorige versie",
+          "compare_in_force": "Geldende versie"
         }
       },
       "assets": {

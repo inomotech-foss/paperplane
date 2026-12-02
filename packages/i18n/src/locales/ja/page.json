@@ -30,7 +30,10 @@
         "version_history": {
           "label": "バージョン履歴",
           "current_version": "現在のバージョン",
-          "highlight_changes": "変更を強調表示"
+          "highlight_changes": "変更を強調表示",
+          "compare_with": "比較対象",
+          "compare_previous": "前のバージョン",
+          "compare_in_force": "有効なバージョン"
         }
       },
       "assets": {

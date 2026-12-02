@@ -5,6 +5,7 @@
 
 import { useState } from "react";
 import { observer } from "mobx-react";
+import { useRouter } from "next/navigation";
 // plane imports
 import { Button } from "@makeplane/propel/components/button";
 import {
@@ -24,7 +25,11 @@ import { setToast } from "@plane/blocks/toast";
 import { ApiError } from "@plane/services";
 import { getDate, renderFormattedPayloadDate } from "@plane/utils";
 // store
+import { useQueryParams } from "@/hooks/use-query-params";
 import type { PageApprovalStore } from "@/store/pages/page-approval.store";
+import { isBaselineInForce } from "@/store/pages/page-approval";
+// local imports
+import { changesSinceInForceParams } from "./changes-link";
 
 export type TPageApprovalAction = "submit" | "approve" | "reject";
 
@@ -78,7 +83,12 @@ const PageApprovalActionForm = observer(function PageApprovalActionForm(props: F
   // The earliest review date is fixed when the form opens, not on every render.
   const [minReviewDate] = useState(() => new Date());
   // derived values
+  const router = useRouter();
+  const { updateQueryParams } = useQueryParams();
   const copy = COPY[action];
+  // an approver compares the version under review with the version in force before deciding
+  const reviewedVersion = action === "submit" ? undefined : approval.status?.submitted_version;
+  const canShowChanges = !!reviewedVersion && !!approval.status?.in_force_version;
   const isCommentMissing = action === "reject" && !comment.trim();
 
   const handleSubmit = async () => {
@@ -116,6 +126,22 @@ const PageApprovalActionForm = observer(function PageApprovalActionForm(props: F
         </DialogHeader>
         <DialogBody tabIndex={0}>
           <div className="space-y-3">
+            {canShowChanges && (
+              <Button
+                variant="ghost"
+                size="sm"
+                stretch="auto"
+                label={
+                  isBaselineInForce(approval.status)
+                    ? "Show changes against the baseline"
+                    : "Show changes against the approved version"
+                }
+                onClick={() => {
+                  onClose();
+                  router.push(updateQueryParams({ paramsToAdd: changesSinceInForceParams(reviewedVersion) }));
+                }}
+              />
+            )}
             <Field name="comment">
               <TextAreaGroup resize="none">
                 <TextArea

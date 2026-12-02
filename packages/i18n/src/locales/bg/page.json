@@ -30,7 +30,10 @@
         "version_history": {
           "label": "История на версиите",
           "current_version": "Текуща версия",
-          "highlight_changes": "Открояване на промените"
+          "highlight_changes": "Открояване на промените",
+          "compare_with": "Сравни с",
+          "compare_previous": "Предишна версия",
+          "compare_in_force": "Действаща версия"
         }
       },
       "assets": {

@@ -30,7 +30,10 @@
         "version_history": {
           "label": "版本歷史",
           "current_version": "目前版本",
-          "highlight_changes": "標示變更"
+          "highlight_changes": "標示變更",
+          "compare_with": "比較對象",
+          "compare_previous": "上一個版本",
+          "compare_in_force": "生效版本"
         }
       },
       "assets": {

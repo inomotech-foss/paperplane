@@ -30,7 +30,10 @@
         "version_history": {
           "label": "버전 기록",
           "current_version": "현재 버전",
-          "highlight_changes": "변경 사항 강조 표시"
+          "highlight_changes": "변경 사항 강조 표시",
+          "compare_with": "비교 대상",
+          "compare_previous": "이전 버전",
+          "compare_in_force": "유효 버전"
         }
       },
       "assets": {

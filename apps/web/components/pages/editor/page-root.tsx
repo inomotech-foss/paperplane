@@ -33,6 +33,7 @@ import { EditorContentLoader } from "../loaders/editor-content-loader";
 import { PageNavigationPaneRoot, PAGE_NAVIGATION_PANE_TABS_QUERY_PARAM } from "../navigation-pane";
 import { setPendingCommentThread } from "../navigation-pane/tab-panels/comments/pending-thread";
 import { PageVersionsOverlay } from "../version";
+import type { TCurrentPageDocument, TInForceVersion } from "../version/main-content";
 import { PagesVersionEditor } from "../version/editor";
 import { getCommentEventThreadId } from "./comment-event";
 import { PageEditorBody } from "./editor-body";
@@ -150,6 +151,20 @@ export const PageRoot = observer(function PageRoot(props: TPageRootProps) {
     projectId,
   });
 
+  // version history compares saved versions with the version in force and with the page as it is now
+  const inForceLabel = approval.status?.in_force_label;
+  const inForceVersion: TInForceVersion | null = useMemo(
+    () => (approvedVersionId && inForceLabel ? { id: approvedVersionId, label: inForceLabel } : null),
+    [approvedVersionId, inForceLabel]
+  );
+  const getCurrentDocument = useCallback((): TCurrentPageDocument | undefined => {
+    const document = editorRef.current?.getDocument();
+    if (document) return { json: document.json ?? undefined, html: document.html };
+    // the editor is not mounted while the version in force is on screen: take the last saved body
+    if (!page.description_html && !page.description_json) return undefined;
+    return { json: page.description_json, html: page.description_html ?? "<p></p>" };
+  }, [editorRef, page]);
+
   const handleRestoreVersion = useCallback(
     async (descriptionHTML: string) => {
       editorRef.current?.clearEditor();
@@ -241,7 +256,9 @@ export const PageRoot = observer(function PageRoot(props: TPageRootProps) {
           editorComponent={PagesVersionEditor}
           fetchAllVersions={handlers.fetchAllVersions}
           fetchVersionDetails={handlers.fetchVersionDetails}
+          getCurrentDocument={getCurrentDocument}
           handleRestore={handleRestoreVersion}
+          inForceVersion={inForceVersion}
           pageId={page.id ?? ""}
           restoreEnabled={isContentEditable}
           storeType={storeType}

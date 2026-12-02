@@ -30,7 +30,10 @@
         "version_history": {
           "label": "Sürüm geçmişi",
           "current_version": "Mevcut sürüm",
-          "highlight_changes": "Değişiklikleri vurgula"
+          "highlight_changes": "Değişiklikleri vurgula",
+          "compare_with": "Şununla karşılaştır",
+          "compare_previous": "Önceki sürüm",
+          "compare_in_force": "Yürürlükteki sürüm"
         }
       },
       "assets": {
