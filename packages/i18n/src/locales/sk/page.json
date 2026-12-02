@@ -30,7 +30,10 @@
         "version_history": {
           "label": "História verzií",
           "current_version": "Aktuálna verzia",
-          "highlight_changes": "Zvýrazniť zmeny"
+          "highlight_changes": "Zvýrazniť zmeny",
+          "compare_with": "Porovnať s",
+          "compare_previous": "Predchádzajúca verzia",
+          "compare_in_force": "Platná verzia"
         }
       },
       "assets": {

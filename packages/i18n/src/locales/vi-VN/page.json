@@ -30,7 +30,10 @@
         "version_history": {
           "label": "Lịch sử phiên bản",
           "current_version": "Phiên bản hiện tại",
-          "highlight_changes": "Đánh dấu thay đổi"
+          "highlight_changes": "Đánh dấu thay đổi",
+          "compare_with": "So sánh với",
+          "compare_previous": "Phiên bản trước",
+          "compare_in_force": "Phiên bản có hiệu lực"
         }
       },
       "assets": {

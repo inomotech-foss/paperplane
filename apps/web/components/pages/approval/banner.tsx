@@ -4,16 +4,20 @@
  */
 
 import { observer } from "mobx-react";
+import { useRouter } from "next/navigation";
 // plane imports
 import { Banner } from "@makeplane/propel/components/banner";
 import { Button } from "@makeplane/propel/components/button";
 import { renderFormattedDate } from "@plane/utils";
+// hooks
+import { useQueryParams } from "@/hooks/use-query-params";
 // services
 import type { TPageApprovalStatus } from "@/services/page";
 // store
 import type { TPageInstance } from "@/store/pages/base-page";
 import { isBaselineInForce } from "@/store/pages/page-approval";
 // local imports
+import { changesSinceInForceParams } from "./changes-link";
 import { usePageApproval } from "./use-page-approval";
 
 type Props = {
@@ -44,11 +48,24 @@ const rejectionNote = (status: TStatus) =>
  */
 export const PageApprovalBanner = observer(function PageApprovalBanner({ page }: Props) {
   const approval = usePageApproval(page);
+  const router = useRouter();
+  const { updateQueryParams } = useQueryParams();
   const { status } = approval;
   if (!status?.enabled) return null;
 
   const canEdit = page.canCurrentUserEditPage;
   const baseline = isBaselineInForce(status);
+  // the draft against the version in force, highlighted in version history
+  const showChanges =
+    status.in_force_version && status.has_unapproved_changes ? (
+      <Button
+        variant="secondary"
+        size="sm"
+        stretch="auto"
+        label={baseline ? "Show changes since baseline" : "Show changes since approval"}
+        onClick={() => router.push(updateQueryParams({ paramsToAdd: changesSinceInForceParams() }))}
+      />
+    ) : undefined;
 
   if (approval.showsApproved(canEdit)) {
     const newerDraft = status.has_unapproved_changes ? "A newer draft is being worked on." : undefined;
@@ -61,13 +78,16 @@ export const PageApprovalBanner = observer(function PageApprovalBanner({ page }:
         description={description}
         actions={
           canEdit ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              stretch="auto"
-              label="Edit draft"
-              onClick={() => approval.setViewMode("draft")}
-            />
+            <>
+              {showChanges}
+              <Button
+                variant="secondary"
+                size="sm"
+                stretch="auto"
+                label="Edit draft"
+                onClick={() => approval.setViewMode("draft")}
+              />
+            </>
           ) : undefined
         }
       />
@@ -84,13 +104,16 @@ export const PageApprovalBanner = observer(function PageApprovalBanner({ page }:
       description={rejectionNote(status)}
       actions={
         status.in_force_version ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            stretch="auto"
-            label={baseline ? "View baseline" : "View approved version"}
-            onClick={() => approval.setViewMode("approved")}
-          />
+          <>
+            {showChanges}
+            <Button
+              variant="secondary"
+              size="sm"
+              stretch="auto"
+              label={baseline ? "View baseline" : "View approved version"}
+              onClick={() => approval.setViewMode("approved")}
+            />
+          </>
         ) : undefined
       }
     />

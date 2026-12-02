@@ -30,7 +30,10 @@
         "version_history": {
           "label": "Istoricul versiunilor",
           "current_version": "Versiunea curentă",
-          "highlight_changes": "Evidențiază modificările"
+          "highlight_changes": "Evidențiază modificările",
+          "compare_with": "Compară cu",
+          "compare_previous": "Versiunea anterioară",
+          "compare_in_force": "Versiunea în vigoare"
         }
       },
       "assets": {

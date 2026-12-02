@@ -30,7 +30,10 @@
         "version_history": {
           "label": "Riwayat versi",
           "current_version": "Versi saat ini",
-          "highlight_changes": "Sorot perubahan"
+          "highlight_changes": "Sorot perubahan",
+          "compare_with": "Bandingkan dengan",
+          "compare_previous": "Versi sebelumnya",
+          "compare_in_force": "Versi yang berlaku"
         }
       },
       "assets": {

@@ -30,7 +30,10 @@
         "version_history": {
           "label": "Versionsverlauf",
           "current_version": "Aktuelle Version",
-          "highlight_changes": "Änderungen hervorheben"
+          "highlight_changes": "Änderungen hervorheben",
+          "compare_with": "Vergleichen mit",
+          "compare_previous": "Vorherige Version",
+          "compare_in_force": "Gültige Version"
         }
       },
       "assets": {

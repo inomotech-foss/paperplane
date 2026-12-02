@@ -30,7 +30,10 @@
         "version_history": {
           "label": "版本历史",
           "current_version": "当前版本",
-          "highlight_changes": "高亮显示更改"
+          "highlight_changes": "高亮显示更改",
+          "compare_with": "比较对象",
+          "compare_previous": "上一版本",
+          "compare_in_force": "生效版本"
         }
       },
       "assets": {
