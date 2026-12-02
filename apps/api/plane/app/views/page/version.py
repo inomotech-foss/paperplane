@@ -43,7 +43,7 @@ class PageVersionEndpoint(BaseAPIView):
                 .get()
             )
             # Serialize the page version
-            serializer = PageVersionDetailSerializer(page_version)
+            serializer = PageVersionDetailSerializer(page_version, context={"request": request})
             return Response(serializer.data, status=status.HTTP_200_OK)
         # Return all page versions scoped to an active ProjectPage link for the
         # URL project (defense in depth).

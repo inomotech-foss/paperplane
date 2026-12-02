@@ -9,6 +9,7 @@ from rest_framework import serializers
 from .base import BaseSerializer
 from plane.db.models import PageVersion, User
 from plane.utils.content_validator import validate_html_content
+from plane.utils.page_metadata import PageMetadataField
 
 
 class PageVersionSerializer(BaseSerializer):
@@ -33,7 +34,9 @@ class PageVersionSerializer(BaseSerializer):
 
 
 class PageVersionDetailSerializer(BaseSerializer):
-    """A single version including the body it captured."""
+    """A single version including the body and metadata it captured."""
+
+    metadata = PageMetadataField(help_text="Owner and classification as they were in this version")
 
     class Meta:
         model = PageVersion
@@ -43,6 +46,7 @@ class PageVersionDetailSerializer(BaseSerializer):
             "last_saved_at",
             "description_html",
             "description_json",
+            "metadata",
             "owned_by",
             "sub_pages_data",
             "external_id",

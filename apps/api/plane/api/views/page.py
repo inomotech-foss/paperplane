@@ -20,6 +20,7 @@ from plane.app.permissions import ProjectEntityPermission
 from plane.bgtasks.page_transaction_task import page_transaction
 from plane.bgtasks.page_version_task import track_page_version
 from plane.db.models import Page, Project, ProjectPage
+from plane.utils import page_metadata
 from plane.utils.live_content import notify_live_content_replaced
 from plane.utils.page_order import PagePlacementError, move_page, next_sort_order, placement_error_response
 from .base import BaseAPIView
@@ -267,6 +268,7 @@ class PageDetailAPIEndpoint(BaseAPIView):
                 )
 
             old_description_html = page.description_html
+            old_metadata = dict(page.metadata or {})
             new_description_html = serializer.validated_data.get("description_html", old_description_html)
             content_changed = new_description_html != old_description_html
             # The editor loads description_binary in preference to the HTML, and the
@@ -292,6 +294,7 @@ class PageDetailAPIEndpoint(BaseAPIView):
             except PagePlacementError as error:
                 return Response(placement_error_response(error), status=status.HTTP_400_BAD_REQUEST)
 
+            metadata_changed = not page_metadata.metadata_equal(old_metadata, serializer.instance.metadata)
             if content_changed:
                 # the same history and mention tracking an edit in the editor gets
                 page_transaction.delay(
@@ -300,9 +303,13 @@ class PageDetailAPIEndpoint(BaseAPIView):
                     page_id=str(page.id),
                     actor_id=str(request.user.id),
                 )
+            if content_changed or metadata_changed:
+                # owner and classification are content too: a change is a new version
                 track_page_version.delay(
                     page_id=str(page.id),
-                    existing_instance=json.dumps({"description_html": old_description_html}),
+                    existing_instance=json.dumps(
+                        {"description_html": old_description_html, "metadata": old_metadata}, default=str
+                    ),
                     user_id=str(request.user.id),
                 )
             return Response(serializer.data, status=status.HTTP_200_OK)

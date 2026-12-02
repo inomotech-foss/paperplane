@@ -54,6 +54,23 @@ export type TPageFilters = {
 
 export type TPageEmbedType = "mention" | "issue";
 
+/** Document control fields of a page, see apps/api/plane/utils/page_metadata.py. */
+export type TPageClassification = "public" | "internal" | "confidential" | "strictly_confidential";
+
+export type TPageOwnerKind = "member" | "page" | "text";
+
+/** A page's owner and classification, resolved for display by the API. */
+export type TPageMetadataDisplay = {
+  owner: {
+    kind: TPageOwnerKind;
+    id: string | null;
+    text: string;
+    name: string;
+    is_resolved: boolean;
+  } | null;
+  classification: { code: TPageClassification; label: string } | null;
+};
+
 export type TPageVersion = {
   created_at: string;
   created_by: string | null;
@@ -62,6 +79,8 @@ export type TPageVersion = {
   description_json?: object;
   id: string;
   last_saved_at: string;
+  /** Owner and classification as they were in this version (version details only). */
+  metadata_display?: TPageMetadataDisplay;
   owned_by: string;
   page: string;
   updated_at: string;

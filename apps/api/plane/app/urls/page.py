@@ -18,6 +18,7 @@ from plane.app.views import (
     PageCommentViewSet,
     PageCommentReactionViewSet,
     PageLiveAccessEndpoint,
+    PageMetadataEndpoint,
     PageApprovalApproveEndpoint,
     PageApprovalEndpoint,
     PageApprovalEventsEndpoint,
@@ -150,6 +151,11 @@ urlpatterns = [
         "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/comments/<uuid:comment_id>/reactions/<str:reaction_code>/",
         PageCommentReactionViewSet.as_view({"delete": "destroy"}),
         name="project-page-comment-reaction",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/metadata/",
+        PageMetadataEndpoint.as_view(),
+        name="page-metadata",
     ),
     # page approvals (opt-in per project)
     path(

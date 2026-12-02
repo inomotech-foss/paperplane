@@ -198,5 +198,7 @@ class PageApprovalRegisterAPIEndpoint(BaseAPIView):
         return self.paginate(
             request=request,
             queryset=register_queryset(slug, project_id, request.user),
-            on_results=lambda rows: PageApprovalRegisterRowSerializer(register_rows(rows), many=True).data,
+            on_results=lambda rows: PageApprovalRegisterRowSerializer(
+                register_rows(rows, request.user), many=True
+            ).data,
         )

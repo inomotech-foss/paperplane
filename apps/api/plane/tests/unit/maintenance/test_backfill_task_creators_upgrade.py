@@ -19,8 +19,8 @@ def _run() -> None:
             return
 
 
-def test_is_registered_last():
-    assert UPGRADES[-1] is backfill_task_creators.UPGRADE
+def test_is_registered():
+    assert backfill_task_creators.UPGRADE in UPGRADES
 
 
 def test_fills_the_creators_a_background_baseline_left_empty(workspace: Workspace, create_user: User):

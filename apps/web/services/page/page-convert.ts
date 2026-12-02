@@ -84,6 +84,7 @@ export function toPageVersion(row: ApiSchema<"PageVersion"> | ApiSchema<"PageVer
     version.description_html = row.description_html;
     version.description_binary = row.description_binary;
     version.description_json = toObject(row.description_json);
+    version.metadata_display = row.metadata_display;
   }
   return version;
 }

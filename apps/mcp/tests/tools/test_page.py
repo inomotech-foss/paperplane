@@ -33,6 +33,30 @@ def test_update_moves_the_page(registered, spy, parent, sent):
     assert spy.recorder.only().kwargs["data"] == {"parent": sent}
 
 
+def test_update_sets_the_owner_and_classification(registered, spy):
+    role = "3f0c1e9a-1111-4222-8333-944455556666"
+    registered["page"].fn(
+        action="update", project_id="p", page_id="pg", owner_kind="page", owner_value=role, classification="internal"
+    )
+
+    assert spy.recorder.only().kwargs["data"] == {
+        "owner": {"kind": "page", "id": role},
+        "classification": "internal",
+    }
+
+
+def test_update_sets_an_owner_in_words(registered, spy):
+    registered["page"].fn(action="update", project_id="p", page_id="pg", owner_kind="text", owner_value="CISO")
+
+    assert spy.recorder.only().kwargs["data"] == {"owner": {"kind": "text", "text": "CISO"}}
+
+
+def test_update_clears_the_owner_and_classification(registered, spy):
+    registered["page"].fn(action="update", project_id="p", page_id="pg", owner_kind=None, classification=None)
+
+    assert spy.recorder.only().kwargs["data"] == {"owner": None, "classification": None}
+
+
 def test_update_with_nothing_to_change_makes_no_request(registered, spy):
     result = registered["page"].fn(action="update", project_id="p", page_id="pg")
 

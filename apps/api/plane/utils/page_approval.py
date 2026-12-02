@@ -12,7 +12,8 @@ state machine of a page's latest review:
       │                 ▼              │       ▼
       └──────────── rejected ──submit──┴─▶ in_review
 
-Submitting snapshots the page body as a PageVersion. Approving puts exactly
+Submitting snapshots the page body and its metadata (owner, classification,
+see plane.utils.page_metadata) as a PageVersion. Approving puts exactly
 that snapshot in force, so the approver approves what was submitted even if
 the draft moved on meanwhile; those later edits show as unapproved changes.
 
@@ -45,6 +46,7 @@ from django.utils import timezone
 from rest_framework import status
 
 from plane.importers.confluence.document_status import APPROVED_STATUSES, parse_document_status
+from plane.utils import page_metadata
 from plane.db.models import (
     Page,
     PageApproval,
@@ -150,11 +152,17 @@ def frozen_version_ids(page_id):
 
 
 def has_unapproved_changes(page, approval):
-    """The page body differs from the version in force (approved or baseline), or nothing is in force."""
+    """The page body or its metadata differs from the version in force (approved or baseline), or nothing is in force.
+
+    Metadata counts only for its owner and classification; a version from
+    before page metadata existed has none, as had the page then.
+    """
     in_force = approval.in_force_version if approval is not None else None
     if in_force is None:
         return True
-    return (page.description_html or "") != (in_force.description_html or "")
+    if (page.description_html or "") != (in_force.description_html or ""):
+        return True
+    return not page_metadata.metadata_equal(page.metadata, in_force.metadata)
 
 
 def is_review_overdue(approval, today=None):
@@ -263,7 +271,7 @@ def decision_refusal(user, page, approval, project_id):
 
 
 def _snapshot(page, user):
-    """A frozen copy of the page body as it is now."""
+    """A frozen copy of the page body and metadata as they are now."""
     return PageVersion.objects.create(
         page_id=page.id,
         workspace_id=page.workspace_id,
@@ -272,6 +280,7 @@ def _snapshot(page, user):
         description_html=page.description_html,
         description_binary=page.description_binary,
         description_json=page.description_json,
+        metadata=page.metadata or {},
         sub_pages_data={},
     )
 
@@ -418,7 +427,8 @@ def baseline(page, project_id, user, *, legacy=None, next_review_date=None, comm
     with a "baselined" event naming the person who ran it. Nobody is recorded
     as approver and the revision stays 0. `legacy` (a LegacyApproval) is the
     approval the page itself recorded before, stored as text for information;
-    without one, it is read from the locked page's body.
+    without one, it is read from the locked page's body, or, once the page's
+    "Document status" table was moved into its metadata, from metadata["legacy"].
     next_review_date, when given, replaces the scheduled review; otherwise the
     page keeps whatever it had (usually nothing).
     """
@@ -429,7 +439,7 @@ def baseline(page, project_id, user, *, legacy=None, next_review_date=None, comm
         if reason:
             raise ApprovalError("NOT_A_PRISTINE_DRAFT", f"The page cannot be baselined: {BASELINE_REFUSALS[reason]}")
         if legacy is None:
-            legacy = parse_document_status(page.description_html)
+            legacy = parse_document_status(page.description_html) or page_metadata.legacy_of(page.metadata)
         approval = approval_for(page, project_id, for_update=True)
         version = _snapshot(page, user)
         approval.status = PageApproval.BASELINE

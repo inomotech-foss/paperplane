@@ -408,7 +408,7 @@ class TestPageBodyUpdateKeepsTheEditorInStep:
 
         live_events.track_page_version.delay.assert_called_once_with(
             page_id=str(opened_page.id),
-            existing_instance=json.dumps({"description_html": "<p>Existing content</p>"}),
+            existing_instance=json.dumps({"description_html": "<p>Existing content</p>", "metadata": {}}),
             user_id=str(create_user.id),
         )
         live_events.page_transaction.delay.assert_called_once_with(
@@ -451,3 +451,58 @@ class TestPageBodyUpdateKeepsTheEditorInStep:
         opened_page.refresh_from_db()
         assert bytes(opened_page.description_binary) == b"stale yjs state"
         assert live_events.published() == []
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestPageMetadataAPIEndpoint:
+    """Owner and classification over API v1: written as fields, read back as metadata."""
+
+    def url(self, workspace, project, page):
+        return f"/api/v1/workspaces/{workspace.slug}/projects/{project.id}/pages/{page.id}/"
+
+    def test_sets_owner_and_classification(self, api_key_client, workspace, project, create_user, create_page):
+        with mock.patch("plane.api.views.page.track_page_version") as track:
+            response = api_key_client.patch(
+                self.url(workspace, project, create_page),
+                {"owner": {"kind": "member", "id": str(create_user.id)}, "classification": "internal"},
+                format="json",
+            )
+
+        assert response.status_code == status.HTTP_200_OK
+        expected = {"owner": {"kind": "member", "id": str(create_user.id)}, "classification": "internal"}
+        assert response.json()["metadata"] == expected
+        create_page.refresh_from_db()
+        assert create_page.metadata == expected
+        # a metadata change is a new version, like a body change
+        track.delay.assert_called_once()
+        assert json.loads(track.delay.call_args.kwargs["existing_instance"])["metadata"] == {}
+
+    def test_null_clears_and_a_missing_field_is_kept(self, api_key_client, workspace, project, create_page):
+        Page.objects.filter(pk=create_page.pk).update(
+            metadata={"owner": {"kind": "text", "text": "CISO"}, "classification": "confidential"}
+        )
+
+        response = api_key_client.patch(self.url(workspace, project, create_page), {"owner": None}, format="json")
+
+        assert response.json()["metadata"] == {"owner": None, "classification": "confidential"}
+
+    @pytest.mark.parametrize(
+        "body",
+        [{"classification": "secret"}, {"owner": {"kind": "member"}}, {"owner": {"kind": "text", "text": ""}}],
+        ids=["unknown level", "member without id", "empty text"],
+    )
+    def test_refuses_invalid_metadata(self, api_key_client, workspace, project, create_page, body):
+        response = api_key_client.patch(self.url(workspace, project, create_page), body, format="json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        create_page.refresh_from_db()
+        assert create_page.metadata == {}
+
+    def test_metadata_cannot_be_written_directly(self, api_key_client, workspace, project, create_page):
+        api_key_client.patch(
+            self.url(workspace, project, create_page), {"metadata": {"classification": "public"}}, format="json"
+        )
+
+        create_page.refresh_from_db()
+        assert create_page.metadata == {}

@@ -27,11 +27,13 @@ from plane.db.models import (
     WorkspaceMember,
 )
 from plane.db.models.state import DEFAULT_STATES
+from plane.utils import page_metadata
 from plane.utils.content_validator import validate_html_content
 from plane.utils.issue_type import link_starter_type
 
 from ..users import UserMatcher
 from .assets import AttachmentUploader
+from .document_status import extract_document_status
 from .backup import CONTAINER_TYPES, ConfluenceBackup, order_parents_first, sibling_sort_orders, space_keys
 from .jira import derive_base_urls
 from .naming import project_identifier, project_name
@@ -743,6 +745,17 @@ class ConfluenceLoader:
                 raise ValueError(f"Page {page.id} ({page.title!r}) produced invalid HTML: {error}")
 
             description_html = clean or "<p></p>"
+            # The Document status table becomes page metadata (owner, classification);
+            # the approval it records is kept in metadata["legacy"] for the baseline.
+            metadata = record.metadata or {}
+            status = extract_document_status(description_html)
+            if status is not None:
+                is_valid, _error, converted = validate_html_content(status.html)
+                if is_valid:
+                    description_html = converted or "<p></p>"
+                    metadata = page_metadata.from_document_status(
+                        metadata, status, record.workspace_id, keep_legacy=True
+                    )
             if page.id in touched and page.id not in take and not same_text(record.description_html, description_html):
                 diff, added, removed = text_diff(description_html, record.description_html, "backup", "plane")
                 summary.kept += 1
@@ -760,9 +773,10 @@ class ConfluenceLoader:
                 description_html=description_html,
                 description_binary=None,
                 description_json={},
+                metadata=metadata,
                 updated_at=page.updated_at,
             )
-            self._seed_version(record, page, description_html)
+            self._seed_version(record, page, description_html, metadata)
             self._write_index(record, result, users, summary)
 
         if uploader is not None:
@@ -810,7 +824,7 @@ class ConfluenceLoader:
             )
         return len(stale)
 
-    def _seed_version(self, record, page, description_html):
+    def _seed_version(self, record, page, description_html, metadata=None):
         """Give an imported page the one version the backup can support.
 
         Only for a page with no versions at all: one that has them carries
@@ -826,6 +840,7 @@ class ConfluenceLoader:
             owned_by_id=record.owned_by_id,
             last_saved_at=page.updated_at,
             description_html=description_html,
+            metadata=metadata or {},
             description_json={},
             description_binary=None,
             sub_pages_data={},

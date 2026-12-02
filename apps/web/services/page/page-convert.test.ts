@@ -32,6 +32,7 @@ const row: ApiSchema<"Page"> = {
   logo_props: { in_use: "nope" },
   label_ids: ["l1"],
   project_ids: ["pr1"],
+  metadata: { owner: null, classification: null },
 };
 
 describe("toPage", () => {
@@ -78,8 +79,14 @@ describe("versions, comments and attachments", () => {
       description_binary: null,
       description_html: "<p/>",
       description_json: "x",
+      metadata: { owner: null, classification: "internal" },
+      metadata_display: { owner: null, classification: { code: "internal", label: "Internal" } },
     });
-    expect(detail).toMatchObject({ description_html: "<p/>", description_json: {} });
+    expect(detail).toMatchObject({
+      description_html: "<p/>",
+      description_json: {},
+      metadata_display: { classification: { code: "internal", label: "Internal" } },
+    });
   });
 
   it("drops a missing actor and checks the comment document", () => {

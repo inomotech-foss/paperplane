@@ -77,6 +77,7 @@ const EVENT_LABEL: Record<TPageApprovalEvent["action"], string> = {
   rejected: "Rejected",
   review_date_set: "Review date set",
   baselined: "Baselined (migrated, not reviewed in Paperplane)",
+  converted: "Document status table moved into the page metadata",
 };
 
 /** One line of the approval history. */

@@ -15,6 +15,7 @@ from django.utils import timezone
 # Module imports
 from plane.db.models import Page, PageVersion
 from plane.utils.page_approval import frozen_version_ids
+from plane.utils.page_metadata import metadata_equal
 from plane.utils.exception_logger import log_exception
 
 # Window in which consecutive edits by the same user coalesce into one version
@@ -34,8 +35,13 @@ def track_page_version(page_id, existing_instance, user_id):
         current_instance = json.loads(existing_instance) if existing_instance is not None else {}
         sub_pages = {}
 
-        # Create a version if description_html is updated
-        if current_instance.get("description_html") != page.description_html:
+        # Create a version if description_html is updated, or the metadata
+        # (owner, classification) when the caller passed what it was before
+        body_changed = current_instance.get("description_html") != page.description_html
+        metadata_changed = "metadata" in current_instance and not metadata_equal(
+            current_instance.get("metadata"), page.metadata
+        )
+        if body_changed or metadata_changed:
             # Versions an approval refers to are records; edits never go into them
             frozen = frozen_version_ids(page_id)
             # Fetch the latest page version
@@ -52,6 +58,7 @@ def track_page_version(page_id, existing_instance, user_id):
                 page_version.description_binary = page.description_binary
                 page_version.description_json = page.description_json
                 page_version.description_stripped = page.description_stripped
+                page_version.metadata = page.metadata or {}
                 page_version.sub_pages_data = sub_pages
                 page_version.save(
                     update_fields=[
@@ -59,6 +66,7 @@ def track_page_version(page_id, existing_instance, user_id):
                         "description_binary",
                         "description_json",
                         "description_stripped",
+                        "metadata",
                         "sub_pages_data",
                         "updated_at",
                     ]
@@ -72,6 +80,7 @@ def track_page_version(page_id, existing_instance, user_id):
                     description_html=page.description_html,
                     description_binary=page.description_binary,
                     description_stripped=page.description_stripped,
+                    metadata=page.metadata or {},
                     owned_by_id=user_id,
                     last_saved_at=timezone.now(),
                     sub_pages_data=sub_pages,

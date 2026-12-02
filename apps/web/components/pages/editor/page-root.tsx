@@ -225,6 +225,7 @@ export const PageRoot = observer(function PageRoot(props: TPageRootProps) {
         )}
         {showsApprovedVersion && (
           <PageApprovedVersionView
+            page={page}
             approvedVersionId={approvedVersionId}
             fetchVersionDetails={handlers.fetchVersionDetails}
             pageId={page.id ?? ""}

@@ -20,6 +20,7 @@ from plane.app.serializers.request.page import PAGE_QUERY_PARAMETERS
 from plane.app.permissions import ROLE, WorkspaceEntityPermission
 from plane.app.serializers import PageQuerySerializer
 from plane.db.models import Label, Page, PageIndexEntry, PageLabel, ProjectPage
+from plane.utils import page_metadata
 
 # Local imports
 from ..base import BaseAPIView
@@ -28,6 +29,12 @@ DEFAULT_LIMIT = 20
 MAX_LIMIT = 100
 # Matches MAX_CHILD_PAGES_DEPTH in the editor's child-pages extension.
 MAX_TREE_DEPTH = 20
+
+# Query block columns that read the page metadata, by the labels authors give them
+METADATA_COLUMNS = {
+    "owner": ("owner", "document owner", "eigentümer", "verantwortlich"),
+    "classification": ("classification", "klassifizierung", "klassifikation"),
+}
 
 SORT_FIELDS = {"title": "name", "modified": "-updated_at", "created": "-created_at"}
 
@@ -220,6 +227,31 @@ class PageQueryEndpoint(BaseAPIView):
                 properties[str(entry["page_id"])][name] = entry["value"]
                 if entry["color"]:
                     colors[str(entry["page_id"])][name] = entry["color"]
+
+        # Owner and classification come from the page metadata, which is kept
+        # current, rather than from the index of the imported table
+        metadata_columns = {
+            key: wanted[label] for key, labels in METADATA_COLUMNS.items() for label in labels if label in wanted
+        }
+        if metadata_columns:
+            rows = Page.objects.filter(pk__in=[page["id"] for page in pages]).values_list(
+                "id", "workspace_id", "metadata"
+            )
+            stored = {page_id: metadata for page_id, _, metadata in rows}
+            workspace_id = next((workspace for _, workspace, _ in rows), None)
+            names = page_metadata.owner_names(list(stored.values()), workspace_id=workspace_id, user=request.user)
+            for page_id, metadata in stored.items():
+                content = page_metadata.content_of(metadata)
+                values = {
+                    page_metadata.OWNER: names.get(page_metadata.owner_key(content[page_metadata.OWNER]), ""),
+                    page_metadata.CLASSIFICATION: page_metadata.CLASSIFICATION_LABELS.get(
+                        content[page_metadata.CLASSIFICATION], ""
+                    ),
+                }
+                for key, column in metadata_columns.items():
+                    if values[key]:
+                        properties[str(page_id)][column] = values[key]
+                        colors[str(page_id)].pop(column, None)
 
         for page in pages:
             # Colours are a parallel map so a plain value stays a plain string.

@@ -18978,6 +18978,12 @@ components:
           type: string
           nullable: true
           maxLength: 255
+        metadata:
+          allOf:
+          - $ref: '#/components/schemas/PageStoredMetadata'
+          readOnly: true
+          description: 'Document control fields: owner and classification. Part of
+            the page''s content'
         workspace:
           type: string
           format: uuid
@@ -19081,6 +19087,7 @@ components:
       - rejected
       - review_date_set
       - baselined
+      - converted
       type: string
       description: |-
         * `submitted` - Submitted
@@ -19088,6 +19095,7 @@ components:
         * `rejected` - Rejected
         * `review_date_set` - Review date set
         * `baselined` - Baselined (migrated, not reviewed in Paperplane)
+        * `converted` - Converted (document status table moved into page metadata)
     PageApprovalInForceKindEnum:
       enum:
       - approved
@@ -19192,6 +19200,21 @@ components:
           type: boolean
         has_unapproved_changes:
           type: boolean
+        document_owner:
+          allOf:
+          - $ref: '#/components/schemas/PageStoredOwner'
+          nullable: true
+          description: The page's owner from its metadata (not owned_by, its creator)
+        document_owner_name:
+          type: string
+          description: document_owner in words
+        classification:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PageClassificationEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        classification_label:
+          type: string
       required:
       - approved_at
       - approved_by
@@ -19199,6 +19222,10 @@ components:
       - baseline_version
       - baselined_at
       - baselined_by
+      - classification
+      - classification_label
+      - document_owner
+      - document_owner_name
       - has_unapproved_changes
       - in_force_kind
       - in_force_label
@@ -19342,8 +19369,8 @@ components:
           type: boolean
         has_unapproved_changes:
           type: boolean
-          description: The page body differs from the version in force (approved or
-            baseline), or nothing is in force
+          description: The page body, owner or classification differs from the version
+            in force (approved or baseline), or nothing is in force
       required:
       - approval_comment
       - approved_at
@@ -19393,6 +19420,18 @@ components:
           type: string
           default: ''
           maxLength: 5000
+    PageClassificationEnum:
+      enum:
+      - public
+      - internal
+      - confidential
+      - strictly_confidential
+      type: string
+      description: |-
+        * `public` - Public
+        * `internal` - Internal
+        * `confidential` - Confidential
+        * `strictly_confidential` - Strictly confidential
     PageComment:
       type: object
       description: |-
@@ -19505,6 +19544,84 @@ components:
           type: string
           nullable: true
           maxLength: 255
+    PageLegacyStatus:
+      type: object
+      properties:
+        status:
+          type: string
+        approved_by:
+          type: string
+        approved_at:
+          type: string
+          format: date
+          nullable: true
+        approved_at_raw:
+          type: string
+      required:
+      - approved_at
+      - approved_at_raw
+      - approved_by
+      - status
+    PageLegacyStatusRequest:
+      type: object
+      properties:
+        status:
+          type: string
+        approved_by:
+          type: string
+        approved_at:
+          type: string
+          format: date
+          nullable: true
+        approved_at_raw:
+          type: string
+      required:
+      - approved_at
+      - approved_at_raw
+      - approved_by
+      - status
+    PageOwner:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/PageOwnerKindEnum'
+        id:
+          type: string
+          format: uuid
+          nullable: true
+          description: User id (member) or page id (page)
+        text:
+          type: string
+          description: The owner in words (text)
+          maxLength: 255
+      required:
+      - kind
+    PageOwnerKindEnum:
+      enum:
+      - member
+      - page
+      - text
+      type: string
+      description: |-
+        * `member` - Member
+        * `page` - Page
+        * `text` - Text
+    PageOwnerRequest:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/PageOwnerKindEnum'
+        id:
+          type: string
+          format: uuid
+          nullable: true
+          description: User id (member) or page id (page)
+        text:
+          type: string
+          description: The owner in words (text)
+          maxLength: 255
+      required:
+      - kind
     PageRequest:
       type: object
       description: |-
@@ -19541,6 +19658,91 @@ components:
           type: string
           nullable: true
           maxLength: 255
+        owner:
+          allOf:
+          - $ref: '#/components/schemas/PageOwnerRequest'
+          writeOnly: true
+          nullable: true
+          description: 'Sets metadata.owner: a member, a page (e.g. a role page) or
+            text; null clears it'
+        classification:
+          writeOnly: true
+          nullable: true
+          description: |-
+            Sets metadata.classification; null clears it
+
+            * `public` - Public
+            * `internal` - Internal
+            * `confidential` - Confidential
+            * `strictly_confidential` - Strictly confidential
+          oneOf:
+          - $ref: '#/components/schemas/PageClassificationEnum'
+          - $ref: '#/components/schemas/NullEnum'
+    PageStoredMetadata:
+      type: object
+      description: Page.metadata / PageVersion.metadata as stored. Every key is optional.
+      properties:
+        owner:
+          allOf:
+          - $ref: '#/components/schemas/PageStoredOwner'
+          nullable: true
+        classification:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PageClassificationEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        legacy:
+          allOf:
+          - $ref: '#/components/schemas/PageLegacyStatus'
+          description: Document status a Confluence page recorded before it was baselined,
+            as written. Read-only
+    PageStoredMetadataRequest:
+      type: object
+      description: Page.metadata / PageVersion.metadata as stored. Every key is optional.
+      properties:
+        owner:
+          allOf:
+          - $ref: '#/components/schemas/PageStoredOwnerRequest'
+          nullable: true
+        classification:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PageClassificationEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        legacy:
+          allOf:
+          - $ref: '#/components/schemas/PageLegacyStatusRequest'
+          description: Document status a Confluence page recorded before it was baselined,
+            as written. Read-only
+    PageStoredOwner:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/PageOwnerKindEnum'
+        id:
+          type: string
+          format: uuid
+          description: member and page owners
+        text:
+          type: string
+          description: text owners
+      required:
+      - kind
+    PageStoredOwnerRequest:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/PageOwnerKindEnum'
+        id:
+          type: string
+          format: uuid
+          description: member and page owners
+        text:
+          type: string
+          minLength: 1
+          description: text owners
+      required:
+      - kind
     PageVersion:
       type: object
       description: Version metadata without the body — what a history list needs.
@@ -19630,7 +19832,7 @@ components:
       - description_html
     PageVersionDetail:
       type: object
-      description: A single version including the body it captured.
+      description: A single version including the body and metadata it captured.
       properties:
         id:
           type: string
@@ -19649,6 +19851,11 @@ components:
           readOnly: true
         description_json:
           readOnly: true
+        metadata:
+          allOf:
+          - $ref: '#/components/schemas/PageStoredMetadata'
+          readOnly: true
+          description: Owner and classification as they were in this version
         owned_by:
           type: string
           format: uuid
@@ -21393,6 +21600,26 @@ components:
           type: string
           nullable: true
           maxLength: 255
+        owner:
+          allOf:
+          - $ref: '#/components/schemas/PageOwnerRequest'
+          writeOnly: true
+          nullable: true
+          description: 'Sets metadata.owner: a member, a page (e.g. a role page) or
+            text; null clears it'
+        classification:
+          writeOnly: true
+          nullable: true
+          description: |-
+            Sets metadata.classification; null clears it
+
+            * `public` - Public
+            * `internal` - Internal
+            * `confidential` - Confidential
+            * `strictly_confidential` - Strictly confidential
+          oneOf:
+          - $ref: '#/components/schemas/PageClassificationEnum'
+          - $ref: '#/components/schemas/NullEnum'
     PatchedProjectMemberRequest:
       type: object
       description: Serializer for project members.
