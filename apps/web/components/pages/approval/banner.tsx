@@ -41,61 +41,57 @@ const draftTitle = (status: TStatus, baseline: boolean) => {
 const rejectionNote = (status: TStatus) =>
   status.status === "rejected" && status.rejection_comment ? `Rejected: ${status.rejection_comment}` : undefined;
 
-/**
- * Says which body is on screen: the version in force, or a draft that is not approved (yet).
- * Editors switch between the two; readers see the version in force. A baseline is in force too,
- * but the banner never calls it approved.
- */
-export const PageApprovalBanner = observer(function PageApprovalBanner({ page }: Props) {
-  const approval = usePageApproval(page);
+type TApproval = ReturnType<typeof usePageApproval>;
+
+const approvedDescription = (status: TStatus, baseline: boolean) => {
+  const newerDraft = status.has_unapproved_changes ? "A newer draft is being worked on." : undefined;
+  return baseline ? [status.legacy_note, newerDraft].filter(Boolean).join(". ") : newerDraft;
+};
+
+/** Opens version history with the draft highlighted against the version in force. */
+function ShowChangesButton({ status, baseline }: { status: TStatus; baseline: boolean }) {
   const router = useRouter();
   const { updateQueryParams } = useQueryParams();
-  const { status } = approval;
-  if (!status?.enabled) return null;
+  if (!status.in_force_version || !status.has_unapproved_changes) return null;
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      stretch="auto"
+      label={baseline ? "Show changes since baseline" : "Show changes since approval"}
+      onClick={() => router.push(updateQueryParams({ paramsToAdd: changesSinceInForceParams() }))}
+    />
+  );
+}
 
-  const canEdit = page.canCurrentUserEditPage;
-  const baseline = isBaselineInForce(status);
-  // the draft against the version in force, highlighted in version history
-  const showChanges =
-    status.in_force_version && status.has_unapproved_changes ? (
-      <Button
-        variant="secondary"
-        size="sm"
-        stretch="auto"
-        label={baseline ? "Show changes since baseline" : "Show changes since approval"}
-        onClick={() => router.push(updateQueryParams({ paramsToAdd: changesSinceInForceParams() }))}
-      />
-    ) : undefined;
+type TBannerProps = { approval: TApproval; status: TStatus; baseline: boolean; canEdit: boolean };
 
-  if (approval.showsApproved(canEdit)) {
-    const newerDraft = status.has_unapproved_changes ? "A newer draft is being worked on." : undefined;
-    const description = baseline ? [status.legacy_note, newerDraft].filter(Boolean).join(". ") : newerDraft;
-    return (
-      <Banner
-        placement="page"
-        variant="info"
-        title={approvedTitle(status, baseline)}
-        description={description}
-        actions={
-          canEdit ? (
-            <>
-              {showChanges}
-              <Button
-                variant="secondary"
-                size="sm"
-                stretch="auto"
-                label="Edit draft"
-                onClick={() => approval.setViewMode("draft")}
-              />
-            </>
-          ) : undefined
-        }
-      />
-    );
-  }
+function InForceBanner({ approval, status, baseline, canEdit }: TBannerProps) {
+  return (
+    <Banner
+      placement="page"
+      variant="info"
+      title={approvedTitle(status, baseline)}
+      description={approvedDescription(status, baseline)}
+      actions={
+        canEdit ? (
+          <>
+            <ShowChangesButton status={status} baseline={baseline} />
+            <Button
+              variant="secondary"
+              size="sm"
+              stretch="auto"
+              label="Edit draft"
+              onClick={() => approval.setViewMode("draft")}
+            />
+          </>
+        ) : undefined
+      }
+    />
+  );
+}
 
-  if (!status.has_unapproved_changes) return null;
-
+function DraftBanner({ approval, status, baseline }: Omit<TBannerProps, "canEdit">) {
   return (
     <Banner
       placement="page"
@@ -105,7 +101,7 @@ export const PageApprovalBanner = observer(function PageApprovalBanner({ page }:
       actions={
         status.in_force_version ? (
           <>
-            {showChanges}
+            <ShowChangesButton status={status} baseline={baseline} />
             <Button
               variant="secondary"
               size="sm"
@@ -118,4 +114,23 @@ export const PageApprovalBanner = observer(function PageApprovalBanner({ page }:
       }
     />
   );
+}
+
+/**
+ * Says which body is on screen: the version in force, or a draft that is not approved (yet).
+ * Editors switch between the two; readers see the version in force. A baseline is in force too,
+ * but the banner never calls it approved.
+ */
+export const PageApprovalBanner = observer(function PageApprovalBanner({ page }: Props) {
+  const approval = usePageApproval(page);
+  const { status } = approval;
+  if (!status?.enabled) return null;
+
+  const canEdit = page.canCurrentUserEditPage;
+  const baseline = isBaselineInForce(status);
+  if (approval.showsApproved(canEdit)) {
+    return <InForceBanner approval={approval} status={status} baseline={baseline} canEdit={canEdit} />;
+  }
+  if (!status.has_unapproved_changes) return null;
+  return <DraftBanner approval={approval} status={status} baseline={baseline} />;
 });
