@@ -145,35 +145,60 @@ const ApprovalRows = observer(function ApprovalRows(props: { status: TStatus; is
   );
 });
 
-/**
- * The page's document control fields at the top of the page: owner and classification, which
- * are part of the page and edited here, and the status, approval and next review, which come
- * from the page's approval record.
- */
-export const PageMetadataWidget = observer(function PageMetadataWidget(props: Props) {
-  const { page, versionMetadata, className } = props;
-  const [isOwnerDialogOpen, setIsOwnerDialogOpen] = useState(false);
-  // store hooks
+function OwnerRow(props: {
+  owner: TOwner;
+  slug: string;
+  projectId: string | undefined;
+  pageId: string;
+  canEdit: boolean;
+  update: TUpdate;
+}) {
+  const { owner, slug, projectId, pageId, canEdit, update } = props;
+  const [isOpen, setIsOpen] = useState(false);
+  const editable = canEdit && !!projectId;
+  return (
+    <Row label="Owner">
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="truncate">
+          <OwnerValue owner={owner} slug={slug} projectId={projectId} />
+        </span>
+        {editable && (
+          <button
+            type="button"
+            className="flex-shrink-0 text-12 text-tertiary hover:text-primary"
+            onClick={() => setIsOpen(true)}
+          >
+            {owner ? "Change" : "Set"}
+          </button>
+        )}
+      </span>
+      {editable && (
+        <PageOwnerDialog
+          open={isOpen}
+          owner={owner}
+          workspaceSlug={slug}
+          projectId={projectId}
+          pageId={pageId}
+          onSave={(next) => update({ owner: next })}
+          onClose={() => setIsOpen(false)}
+        />
+      )}
+    </Row>
+  );
+}
+
+/** What the widget shows: the version's metadata when one is given, else the page's own. */
+const useWidgetState = (page: TPageInstance, versionMetadata: TPageMetadataDisplay | undefined) => {
   const { getProjectById } = useProject();
   const approval = usePageApproval(page);
+  const { workspaceSlug } = useParams();
   const { documentMetadata } = page;
-  // the page's own metadata, unless a version's is shown
-  useSWR(page.id && !versionMetadata ? `PAGE_METADATA_${page.id}` : null, () => documentMetadata.fetch(), {
+  const isVersion = versionMetadata !== undefined;
+  useSWR(page.id && !isVersion ? `PAGE_METADATA_${page.id}` : null, () => documentMetadata.fetch(), {
     revalidateOnFocus: false,
   });
-  // derived values
   const projectId = page.project_ids?.[0];
-  const { workspaceSlug } = useParams();
-  const slug = workspaceSlug?.toString() ?? "";
-  const approvalsEnabled = !!(projectId && getProjectById(projectId)?.is_page_approval_enabled);
-  const metadata = versionMetadata ?? documentMetadata.metadata;
-  const canEdit = !versionMetadata && page.isContentEditable;
-  const status = approval.status?.enabled ? approval.status : undefined;
-
-  if (!showsMetadataWidget(approvalsEnabled, metadata)) return null;
-
-  const owner = metadata?.owner ?? null;
-
+  const project = projectId ? getProjectById(projectId) : undefined;
   const update: TUpdate = async (data) => {
     try {
       await documentMetadata.update(data);
@@ -182,6 +207,28 @@ export const PageMetadataWidget = observer(function PageMetadataWidget(props: Pr
       throw error;
     }
   };
+  return {
+    isVersion,
+    projectId,
+    slug: workspaceSlug?.toString() ?? "",
+    approvalsEnabled: !!project?.is_page_approval_enabled,
+    metadata: versionMetadata ?? documentMetadata.metadata,
+    canEdit: !isVersion && page.isContentEditable,
+    status: approval.status?.enabled ? approval.status : undefined,
+    update,
+  };
+};
+
+/**
+ * The page's document control fields at the top of the page: owner and classification, which
+ * are part of the page and edited here, and the status, approval and next review, which come
+ * from the page's approval record.
+ */
+export const PageMetadataWidget = observer(function PageMetadataWidget(props: Props) {
+  const { page, versionMetadata, className } = props;
+  const state = useWidgetState(page, versionMetadata);
+  const { metadata, status } = state;
+  if (!showsMetadataWidget(state.approvalsEnabled, metadata)) return null;
 
   return (
     <section
@@ -189,38 +236,23 @@ export const PageMetadataWidget = observer(function PageMetadataWidget(props: Pr
       className={cn("mt-3 rounded-md border border-subtle-1 bg-layer-1/40 px-4 py-2", className)}
     >
       <dl className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
-        <Row label="Owner">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate">
-              <OwnerValue owner={owner} slug={slug} projectId={projectId} />
-            </span>
-            {canEdit && (
-              <button
-                type="button"
-                className="flex-shrink-0 text-12 text-tertiary hover:text-primary"
-                onClick={() => setIsOwnerDialogOpen(true)}
-              >
-                {owner ? "Change" : "Set"}
-              </button>
-            )}
-          </span>
-        </Row>
-        <Row label="Classification">
-          <ClassificationField classification={metadata?.classification ?? null} canEdit={canEdit} update={update} />
-        </Row>
-        {status && <ApprovalRows status={status} isVersion={!!versionMetadata} />}
-      </dl>
-      {canEdit && projectId && (
-        <PageOwnerDialog
-          open={isOwnerDialogOpen}
-          owner={owner}
-          workspaceSlug={slug}
-          projectId={projectId}
+        <OwnerRow
+          owner={metadata?.owner ?? null}
+          slug={state.slug}
+          projectId={state.projectId}
           pageId={page.id ?? ""}
-          onSave={(next) => update({ owner: next })}
-          onClose={() => setIsOwnerDialogOpen(false)}
+          canEdit={state.canEdit}
+          update={state.update}
         />
-      )}
+        <Row label="Classification">
+          <ClassificationField
+            classification={metadata?.classification ?? null}
+            canEdit={state.canEdit}
+            update={state.update}
+          />
+        </Row>
+        {status && <ApprovalRows status={status} isVersion={state.isVersion} />}
+      </dl>
     </section>
   );
 });
