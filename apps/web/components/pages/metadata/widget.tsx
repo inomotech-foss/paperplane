@@ -19,6 +19,8 @@ import { cn, renderFormattedDate } from "@plane/utils";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useProject } from "@/hooks/store/use-project";
+// services
+import type { TPageMetadataUpdate } from "@/services/page/page-metadata.service";
 // store
 import type { TPageInstance } from "@/store/pages/base-page";
 import { approvalBadge } from "@/store/pages/page-approval";
@@ -64,6 +66,85 @@ function Empty() {
   return <span className="text-tertiary">Not set</span>;
 }
 
+type TOwner = TPageMetadataDisplay["owner"];
+type TClassification = TPageMetadataDisplay["classification"];
+type TStatus = NonNullable<ReturnType<typeof usePageApproval>["status"]>;
+type TUpdate = (data: TPageMetadataUpdate) => Promise<void>;
+
+function OwnerValue(props: { owner: TOwner; slug: string; projectId: string | undefined }) {
+  const { owner, slug, projectId } = props;
+  if (!owner) return <Empty />;
+  if (owner.kind === "page" && owner.id && owner.is_resolved && projectId)
+    return (
+      <Link className="text-accent-primary hover:underline" href={ownerPageUrl(slug, projectId, owner.id)}>
+        {owner.name}
+      </Link>
+    );
+  return <span className={cn({ "text-tertiary": !owner.is_resolved })}>{owner.name}</span>;
+}
+
+function ClassificationField(props: { classification: TClassification; canEdit: boolean; update: TUpdate }) {
+  const { classification, canEdit, update } = props;
+  const current = classification ? classificationBadge(classification.code, classification.label) : <Empty />;
+  if (!canEdit) return current;
+  const selectedOption = CLASSIFICATION_OPTIONS.find((option) => option.value === classification?.code) ?? null;
+  return (
+    <Select<TOption>
+      getValues={() => CLASSIFICATION_OPTIONS}
+      value={selectedOption}
+      onChange={(value) => {
+        const next = CLASSIFICATION_OPTIONS.find((option) => option.value === value)?.value ?? null;
+        if (next !== (classification?.code ?? null)) void update({ classification: next });
+      }}
+      getOptionValue={(option) => option.value}
+      getOptionLabel={(option) => option.label}
+      showSearch={false}
+      pinSelected={false}
+      placeholder="Not set"
+    >
+      <Select.Trigger variant="select-ghost-md" className="-ml-2 max-w-full">
+        {current}
+      </Select.Trigger>
+    </Select>
+  );
+}
+
+function NextReview({ status }: { status: TStatus }) {
+  if (!status.next_review_date) return <Empty />;
+  return (
+    <span className={cn({ "text-danger-primary": status.is_review_overdue })}>
+      {renderFormattedDate(status.next_review_date)}
+      {status.is_review_overdue ? " (overdue)" : ""}
+    </span>
+  );
+}
+
+/** Status, approval and next review, from the page's approval record. */
+const ApprovalRows = observer(function ApprovalRows(props: { status: TStatus; isVersion: boolean }) {
+  const { status, isVersion } = props;
+  const { getUserDetails } = useMember();
+  const approverName = status.approved_by ? getUserDetails(status.approved_by)?.display_name : undefined;
+  const line = approvalLine(status, approverName, renderFormattedDate);
+  const badge = approvalBadge(status);
+  const showUnapproved = !isVersion && status.has_unapproved_changes && !!status.in_force_version;
+  return (
+    <>
+      <Row label="Status">
+        <span className="flex items-center gap-2">
+          <Badge variant={badge.variant} size="sm" label={badge.label} />
+          {showUnapproved && <span className="text-12 text-tertiary">Unapproved changes</span>}
+        </span>
+      </Row>
+      <Row label={status.in_force_kind === "baseline" ? "Before" : "Approved"}>
+        <span title={line}>{line}</span>
+      </Row>
+      <Row label="Next review">
+        <NextReview status={status} />
+      </Row>
+    </>
+  );
+});
+
 /**
  * The page's document control fields at the top of the page: owner and classification, which
  * are part of the page and edited here, and the status, approval and next review, which come
@@ -73,7 +154,6 @@ export const PageMetadataWidget = observer(function PageMetadataWidget(props: Pr
   const { page, versionMetadata, className } = props;
   const [isOwnerDialogOpen, setIsOwnerDialogOpen] = useState(false);
   // store hooks
-  const { getUserDetails } = useMember();
   const { getProjectById } = useProject();
   const approval = usePageApproval(page);
   const { documentMetadata } = page;
@@ -93,9 +173,8 @@ export const PageMetadataWidget = observer(function PageMetadataWidget(props: Pr
   if (!showsMetadataWidget(approvalsEnabled, metadata)) return null;
 
   const owner = metadata?.owner ?? null;
-  const classification = metadata?.classification ?? null;
 
-  const update = async (data: Parameters<typeof documentMetadata.update>[0]) => {
+  const update: TUpdate = async (data) => {
     try {
       await documentMetadata.update(data);
     } catch (error) {
@@ -103,20 +182,6 @@ export const PageMetadataWidget = observer(function PageMetadataWidget(props: Pr
       throw error;
     }
   };
-
-  const ownerLabel = () => {
-    if (!owner) return <Empty />;
-    if (owner.kind === "page" && owner.id && owner.is_resolved && projectId)
-      return (
-        <Link className="text-accent-primary hover:underline" href={ownerPageUrl(slug, projectId, owner.id)}>
-          {owner.name}
-        </Link>
-      );
-    return <span className={cn({ "text-tertiary": !owner.is_resolved })}>{owner.name}</span>;
-  };
-
-  const selectedOption = CLASSIFICATION_OPTIONS.find((option) => option.value === classification?.code) ?? null;
-  const approverName = status?.approved_by ? getUserDetails(status.approved_by)?.display_name : undefined;
 
   return (
     <section
@@ -126,7 +191,9 @@ export const PageMetadataWidget = observer(function PageMetadataWidget(props: Pr
       <dl className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
         <Row label="Owner">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate">{ownerLabel()}</span>
+            <span className="truncate">
+              <OwnerValue owner={owner} slug={slug} projectId={projectId} />
+            </span>
             {canEdit && (
               <button
                 type="button"
@@ -139,57 +206,9 @@ export const PageMetadataWidget = observer(function PageMetadataWidget(props: Pr
           </span>
         </Row>
         <Row label="Classification">
-          {canEdit ? (
-            <Select<TOption>
-              getValues={() => CLASSIFICATION_OPTIONS}
-              value={selectedOption}
-              onChange={(value) => {
-                const next = CLASSIFICATION_OPTIONS.find((option) => option.value === value)?.value ?? null;
-                if (next !== (classification?.code ?? null)) void update({ classification: next });
-              }}
-              getOptionValue={(option) => option.value}
-              getOptionLabel={(option) => option.label}
-              showSearch={false}
-              pinSelected={false}
-              placeholder="Not set"
-            >
-              <Select.Trigger variant="select-ghost-md" className="-ml-2 max-w-full">
-                {classification ? classificationBadge(classification.code, classification.label) : <Empty />}
-              </Select.Trigger>
-            </Select>
-          ) : classification ? (
-            classificationBadge(classification.code, classification.label)
-          ) : (
-            <Empty />
-          )}
+          <ClassificationField classification={metadata?.classification ?? null} canEdit={canEdit} update={update} />
         </Row>
-        {status && (
-          <>
-            <Row label="Status">
-              <span className="flex items-center gap-2">
-                <Badge variant={approvalBadge(status).variant} size="sm" label={approvalBadge(status).label} />
-                {!versionMetadata && status.has_unapproved_changes && status.in_force_version && (
-                  <span className="text-12 text-tertiary">Unapproved changes</span>
-                )}
-              </span>
-            </Row>
-            <Row label={status.in_force_kind === "baseline" ? "Before" : "Approved"}>
-              <span title={approvalLine(status, approverName, renderFormattedDate)}>
-                {approvalLine(status, approverName, renderFormattedDate)}
-              </span>
-            </Row>
-            <Row label="Next review">
-              {status.next_review_date ? (
-                <span className={cn({ "text-danger-primary": status.is_review_overdue })}>
-                  {renderFormattedDate(status.next_review_date)}
-                  {status.is_review_overdue ? " (overdue)" : ""}
-                </span>
-              ) : (
-                <Empty />
-              )}
-            </Row>
-          </>
-        )}
+        {status && <ApprovalRows status={status} isVersion={!!versionMetadata} />}
       </dl>
       {canEdit && projectId && (
         <PageOwnerDialog
