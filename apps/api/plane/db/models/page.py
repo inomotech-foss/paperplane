@@ -60,6 +60,9 @@ class Page(ChangeTrackerMixin, BaseModel):
 
     external_id = models.CharField(max_length=255, null=True, blank=True)
     external_source = models.CharField(max_length=255, null=True, blank=True)
+    # Document control fields (owner, classification), see plane.utils.page_metadata.
+    # Part of the content: versions copy them and a change needs a new approval.
+    metadata = models.JSONField(default=dict, blank=True)
 
     class Meta:
         verbose_name = "Page"
@@ -179,6 +182,8 @@ class PageVersion(BaseModel):
     description_stripped = models.TextField(blank=True, null=True)
     description_json = models.JSONField(default=dict, blank=True)
     sub_pages_data = models.JSONField(default=dict, blank=True)
+    # The page's metadata (owner, classification) as it was in this version
+    metadata = models.JSONField(default=dict, blank=True)
     # set when a version was imported from another wiki instead of being produced
     # by an edit here, so an import can be re-run without duplicating history
     external_source = models.CharField(max_length=255, null=True, blank=True)

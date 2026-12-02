@@ -122,12 +122,16 @@ class PageApprovalEvent(BaseModel):
     REJECTED = "rejected"
     REVIEW_DATE_SET = "review_date_set"
     BASELINED = "baselined"
+    # The version in force was replaced by a copy whose "Document status" table
+    # was moved into the page metadata. Wording unchanged; never an approval.
+    CONVERTED = "converted"
     ACTION_CHOICES = (
         (SUBMITTED, "Submitted"),
         (APPROVED, "Approved"),
         (REJECTED, "Rejected"),
         (REVIEW_DATE_SET, "Review date set"),
         (BASELINED, "Baselined (migrated, not reviewed in Paperplane)"),
+        (CONVERTED, "Converted (document status table moved into page metadata)"),
     )
 
     workspace = models.ForeignKey("db.Workspace", on_delete=models.CASCADE, related_name="page_approval_events")

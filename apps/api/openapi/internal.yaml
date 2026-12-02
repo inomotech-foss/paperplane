@@ -14907,6 +14907,82 @@ paths:
                 items:
                   $ref: '#/components/schemas/PageMentionUser'
           description: ''
+  /api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/metadata/:
+    get:
+      operationId: workspaces_projects_pages_metadata_retrieve
+      parameters:
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageMetadata'
+          description: ''
+    patch:
+      operationId: workspaces_projects_pages_metadata_partial_update
+      parameters:
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPageMetadataUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPageMetadataUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPageMetadataUpdateRequest'
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageMetadata'
+          description: ''
+        '400':
+          description: Invalid, locked or archived
   /api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/position/:
     post:
       operationId: workspaces_projects_pages_position_create
@@ -28667,6 +28743,10 @@ components:
             type: string
             format: uuid
           readOnly: true
+        metadata:
+          allOf:
+          - $ref: '#/components/schemas/PageStoredMetadata'
+          readOnly: true
       required:
       - id
       - name
@@ -28684,6 +28764,7 @@ components:
       - updated_by
       - view_props
       - logo_props
+      - metadata
     PageAccessEnum:
       enum:
       - 0
@@ -28797,6 +28878,7 @@ components:
       - rejected
       - review_date_set
       - baselined
+      - converted
       type: string
       description: |-
         * `submitted` - Submitted
@@ -28804,6 +28886,7 @@ components:
         * `rejected` - Rejected
         * `review_date_set` - Review date set
         * `baselined` - Baselined (migrated, not reviewed in Paperplane)
+        * `converted` - Converted (document status table moved into page metadata)
     PageApprovalInForceKindEnum:
       enum:
       - approved
@@ -28907,6 +28990,21 @@ components:
           type: boolean
         has_unapproved_changes:
           type: boolean
+        document_owner:
+          allOf:
+          - $ref: '#/components/schemas/PageStoredOwner'
+          nullable: true
+          description: The page's owner from its metadata (not owned_by, its creator)
+        document_owner_name:
+          type: string
+          description: document_owner in words
+        classification:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PageClassificationEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        classification_label:
+          type: string
       required:
       - in_force_kind
       - in_force_version
@@ -28932,6 +29030,10 @@ components:
       - next_review_date
       - is_review_overdue
       - has_unapproved_changes
+      - document_owner
+      - document_owner_name
+      - classification
+      - classification_label
     PageApprovalRejectRequest:
       type: object
       properties:
@@ -29080,8 +29182,8 @@ components:
           type: boolean
         has_unapproved_changes:
           type: boolean
-          description: The page body differs from the version in force (approved or
-            baseline), or nothing is in force
+          description: The page body, owner or classification differs from the version
+            in force (approved or baseline), or nothing is in force
         can_decide:
           type: boolean
           description: The current user may approve or reject the version under review
@@ -29453,6 +29555,28 @@ components:
       - legacy_approved
       - legacy_other
       - legacy_none
+    PageClassificationDisplay:
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/PageClassificationEnum'
+        label:
+          type: string
+      required:
+      - code
+      - label
+    PageClassificationEnum:
+      enum:
+      - public
+      - internal
+      - confidential
+      - strictly_confidential
+      type: string
+      description: |-
+        * `public` - Public
+        * `internal` - Internal
+        * `confidential` - Confidential
+        * `strictly_confidential` - Strictly confidential
     PageComment:
       type: object
       properties:
@@ -29774,6 +29898,10 @@ components:
             type: string
             format: uuid
           readOnly: true
+        metadata:
+          allOf:
+          - $ref: '#/components/schemas/PageStoredMetadata'
+          readOnly: true
         description_html:
           type: string
       required:
@@ -29793,7 +29921,44 @@ components:
       - updated_by
       - view_props
       - logo_props
+      - metadata
       - description_html
+    PageLegacyStatus:
+      type: object
+      properties:
+        status:
+          type: string
+        approved_by:
+          type: string
+        approved_at:
+          type: string
+          format: date
+          nullable: true
+        approved_at_raw:
+          type: string
+      required:
+      - status
+      - approved_by
+      - approved_at
+      - approved_at_raw
+    PageLegacyStatusRequest:
+      type: object
+      properties:
+        status:
+          type: string
+        approved_by:
+          type: string
+        approved_at:
+          type: string
+          format: date
+          nullable: true
+        approved_at_raw:
+          type: string
+      required:
+      - approved_at
+      - approved_at_raw
+      - approved_by
+      - status
     PageLiveAccess:
       type: object
       properties:
@@ -29824,6 +29989,20 @@ components:
       - id
       - display_name
       - avatar_url
+    PageMetadata:
+      type: object
+      properties:
+        owner:
+          allOf:
+          - $ref: '#/components/schemas/PageOwnerDisplay'
+          nullable: true
+        classification:
+          allOf:
+          - $ref: '#/components/schemas/PageClassificationDisplay'
+          nullable: true
+      required:
+      - owner
+      - classification
     PageOrder:
       type: object
       properties:
@@ -29844,6 +30023,56 @@ components:
       - id
       - parent
       - sort_order
+    PageOwnerDisplay:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/PageOwnerKindEnum'
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        text:
+          type: string
+        name:
+          type: string
+          description: 'The owner in words: member display name, page name or the
+            text'
+        is_resolved:
+          type: boolean
+          description: False when the member or page no longer exists or is hidden
+      required:
+      - kind
+      - id
+      - text
+      - name
+      - is_resolved
+    PageOwnerKindEnum:
+      enum:
+      - member
+      - page
+      - text
+      type: string
+      description: |-
+        * `member` - Member
+        * `page` - Page
+        * `text` - Text
+    PageOwnerRequest:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/PageOwnerKindEnum'
+        id:
+          type: string
+          format: uuid
+          nullable: true
+          description: User id (member) or page id (page)
+        text:
+          type: string
+          description: The owner in words (text)
+          maxLength: 255
+      required:
+      - kind
     PagePositionRequest:
       type: object
       properties:
@@ -30060,6 +30289,72 @@ components:
       - project_id
       - owned_by
       - project_identifier
+    PageStoredMetadata:
+      type: object
+      properties:
+        owner:
+          allOf:
+          - $ref: '#/components/schemas/PageStoredOwner'
+          nullable: true
+        classification:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PageClassificationEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        legacy:
+          allOf:
+          - $ref: '#/components/schemas/PageLegacyStatus'
+          description: Document status a Confluence page recorded before it was baselined,
+            as written. Read-only
+      required:
+      - owner
+      - classification
+    PageStoredMetadataRequest:
+      type: object
+      properties:
+        owner:
+          allOf:
+          - $ref: '#/components/schemas/PageStoredOwnerRequest'
+          nullable: true
+        classification:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PageClassificationEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        legacy:
+          allOf:
+          - $ref: '#/components/schemas/PageLegacyStatusRequest'
+          description: Document status a Confluence page recorded before it was baselined,
+            as written. Read-only
+    PageStoredOwner:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/PageOwnerKindEnum'
+        id:
+          type: string
+          format: uuid
+          description: member and page owners
+        text:
+          type: string
+          description: text owners
+      required:
+      - kind
+    PageStoredOwnerRequest:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/PageOwnerKindEnum'
+        id:
+          type: string
+          format: uuid
+          description: member and page owners
+        text:
+          type: string
+          minLength: 1
+          description: text owners
+      required:
+      - kind
     PageSummary:
       type: object
       properties:
@@ -30153,6 +30448,10 @@ components:
             type: string
             format: uuid
           readOnly: true
+        metadata:
+          allOf:
+          - $ref: '#/components/schemas/PageStoredMetadata'
+          readOnly: true
         description_html:
           type: string
       required:
@@ -30172,6 +30471,7 @@ components:
       - updated_by
       - view_props
       - logo_props
+      - metadata
       - description_html
     PageVersion:
       type: object
@@ -30250,6 +30550,15 @@ components:
         description_html:
           type: string
         description_json: {}
+        metadata:
+          allOf:
+          - $ref: '#/components/schemas/PageStoredMetadata'
+          readOnly: true
+        metadata_display:
+          allOf:
+          - $ref: '#/components/schemas/PageMetadata'
+          readOnly: true
+          description: The version's owner and classification, resolved for display
         owned_by:
           type: string
           format: uuid
@@ -30281,6 +30590,8 @@ components:
       - description_binary
       - description_html
       - description_json
+      - metadata
+      - metadata_display
       - owned_by
       - created_at
       - updated_at
@@ -30364,6 +30675,10 @@ components:
             type: string
             format: uuid
           readOnly: true
+        metadata:
+          allOf:
+          - $ref: '#/components/schemas/PageStoredMetadata'
+          readOnly: true
         description_html:
           type: string
         issue_ids:
@@ -30389,6 +30704,7 @@ components:
       - updated_by
       - view_props
       - logo_props
+      - metadata
       - description_html
       - issue_ids
     PaginatedAutomationRunList:
@@ -31799,6 +32115,18 @@ components:
           type: string
           nullable: true
           maxLength: 255
+    PatchedPageMetadataUpdateRequest:
+      type: object
+      properties:
+        owner:
+          allOf:
+          - $ref: '#/components/schemas/PageOwnerRequest'
+          nullable: true
+        classification:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PageClassificationEnum'
+          - $ref: '#/components/schemas/NullEnum'
     PatchedPageUpdateRequest:
       type: object
       properties:

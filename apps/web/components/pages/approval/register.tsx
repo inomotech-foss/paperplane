@@ -19,6 +19,7 @@ import { PageApprovalService } from "@/services/page";
 import type { TPageApprovalRegisterRow } from "@/services/page";
 // store
 import { approvalBadge, BASELINE_LABEL } from "@/store/pages/page-approval";
+import { classificationVariant } from "@/store/pages/page-metadata";
 
 const service = new PageApprovalService();
 
@@ -40,6 +41,21 @@ const registerColumns = (
         {row.name || "Untitled"}
       </Link>
     ),
+  },
+  {
+    key: "document_owner",
+    content: "Owner",
+    tdRender: (row) => row.document_owner_name || "–",
+  },
+  {
+    key: "classification",
+    content: "Classification",
+    tdRender: (row) =>
+      row.classification ? (
+        <Badge variant={classificationVariant(row.classification)} size="sm" label={row.classification_label} />
+      ) : (
+        "–"
+      ),
   },
   {
     key: "status",

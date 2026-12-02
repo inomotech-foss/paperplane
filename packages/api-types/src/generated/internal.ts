@@ -4004,6 +4004,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/metadata/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workspaces_projects_pages_metadata_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["workspaces_projects_pages_metadata_partial_update"];
+        trace?: never;
+    };
     "/api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/position/": {
         parameters: {
             query?: never;
@@ -9352,6 +9368,7 @@ export interface components {
             logo_props: components["schemas"]["ClientJson"];
             readonly label_ids?: string[];
             readonly project_ids?: string[];
+            readonly metadata: components["schemas"]["PageStoredMetadata"];
         };
         /**
          * @description * `0` - Public
@@ -9407,9 +9424,10 @@ export interface components {
          *     * `rejected` - Rejected
          *     * `review_date_set` - Review date set
          *     * `baselined` - Baselined (migrated, not reviewed in Paperplane)
+         *     * `converted` - Converted (document status table moved into page metadata)
          * @enum {string}
          */
-        PageApprovalEventActionEnum: "submitted" | "approved" | "rejected" | "review_date_set" | "baselined";
+        PageApprovalEventActionEnum: "submitted" | "approved" | "rejected" | "review_date_set" | "baselined" | "converted";
         /**
          * @description * `approved` - Approved in Paperplane
          *     * `baseline` - Baseline (migrated, not reviewed in Paperplane)
@@ -9477,6 +9495,12 @@ export interface components {
             next_review_date: string | null;
             is_review_overdue: boolean;
             has_unapproved_changes: boolean;
+            /** @description The page's owner from its metadata (not owned_by, its creator) */
+            document_owner: components["schemas"]["PageStoredOwner"] | null;
+            /** @description document_owner in words */
+            document_owner_name: string;
+            classification: (components["schemas"]["PageClassificationEnum"] | components["schemas"]["NullEnum"]) | null;
+            classification_label: string;
         };
         PageApprovalRejectRequest: {
             /** @description Why the version is rejected */
@@ -9573,7 +9597,7 @@ export interface components {
             /** Format: date */
             next_review_date: string | null;
             is_review_overdue: boolean;
-            /** @description The page body differs from the version in force (approved or baseline), or nothing is in force */
+            /** @description The page body, owner or classification differs from the version in force (approved or baseline), or nothing is in force */
             has_unapproved_changes: boolean;
             /** @description The current user may approve or reject the version under review */
             can_decide: boolean;
@@ -9735,6 +9759,18 @@ export interface components {
             /** @description Eligible pages with nothing recorded */
             legacy_none: number;
         };
+        PageClassificationDisplay: {
+            code: components["schemas"]["PageClassificationEnum"];
+            label: string;
+        };
+        /**
+         * @description * `public` - Public
+         *     * `internal` - Internal
+         *     * `confidential` - Confidential
+         *     * `strictly_confidential` - Strictly confidential
+         * @enum {string}
+         */
+        PageClassificationEnum: "public" | "internal" | "confidential" | "strictly_confidential";
         PageComment: {
             /** Format: uuid */
             readonly id: string;
@@ -9869,7 +9905,22 @@ export interface components {
             logo_props: components["schemas"]["ClientJson"];
             readonly label_ids?: string[];
             readonly project_ids?: string[];
+            readonly metadata: components["schemas"]["PageStoredMetadata"];
             description_html: string;
+        };
+        PageLegacyStatus: {
+            status: string;
+            approved_by: string;
+            /** Format: date */
+            approved_at: string | null;
+            approved_at_raw: string;
+        };
+        PageLegacyStatusRequest: {
+            status: string;
+            approved_by: string;
+            /** Format: date */
+            approved_at: string | null;
+            approved_at_raw: string;
         };
         PageLiveAccess: {
             access: components["schemas"]["PageLiveAccessAccessEnum"];
@@ -9886,6 +9937,10 @@ export interface components {
             display_name: string;
             avatar_url: string | null;
         };
+        PageMetadata: {
+            owner: components["schemas"]["PageOwnerDisplay"] | null;
+            classification: components["schemas"]["PageClassificationDisplay"] | null;
+        };
         PageOrder: {
             /** Format: uuid */
             readonly id: string;
@@ -9893,6 +9948,33 @@ export interface components {
             readonly parent: string | null;
             /** Format: double */
             readonly sort_order: number;
+        };
+        PageOwnerDisplay: {
+            kind: components["schemas"]["PageOwnerKindEnum"];
+            /** Format: uuid */
+            id: string | null;
+            text: string;
+            /** @description The owner in words: member display name, page name or the text */
+            name: string;
+            /** @description False when the member or page no longer exists or is hidden */
+            is_resolved: boolean;
+        };
+        /**
+         * @description * `member` - Member
+         *     * `page` - Page
+         *     * `text` - Text
+         * @enum {string}
+         */
+        PageOwnerKindEnum: "member" | "page" | "text";
+        PageOwnerRequest: {
+            kind: components["schemas"]["PageOwnerKindEnum"];
+            /**
+             * Format: uuid
+             * @description User id (member) or page id (page)
+             */
+            id?: string | null;
+            /** @description The owner in words (text) */
+            text?: string;
         };
         PagePositionRequest: {
             /** Format: uuid */
@@ -9986,6 +10068,38 @@ export interface components {
             owned_by: string;
             readonly project_identifier: string | null;
         };
+        PageStoredMetadata: {
+            owner: components["schemas"]["PageStoredOwner"] | null;
+            classification: (components["schemas"]["PageClassificationEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** @description Document status a Confluence page recorded before it was baselined, as written. Read-only */
+            legacy?: components["schemas"]["PageLegacyStatus"];
+        };
+        PageStoredMetadataRequest: {
+            owner?: components["schemas"]["PageStoredOwnerRequest"] | null;
+            classification?: (components["schemas"]["PageClassificationEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** @description Document status a Confluence page recorded before it was baselined, as written. Read-only */
+            legacy?: components["schemas"]["PageLegacyStatusRequest"];
+        };
+        PageStoredOwner: {
+            kind: components["schemas"]["PageOwnerKindEnum"];
+            /**
+             * Format: uuid
+             * @description member and page owners
+             */
+            id?: string;
+            /** @description text owners */
+            text?: string;
+        };
+        PageStoredOwnerRequest: {
+            kind: components["schemas"]["PageOwnerKindEnum"];
+            /**
+             * Format: uuid
+             * @description member and page owners
+             */
+            id?: string;
+            /** @description text owners */
+            text?: string;
+        };
         PageSummary: {
             public_pages: number;
             private_pages: number;
@@ -10027,6 +10141,7 @@ export interface components {
             logo_props: components["schemas"]["ClientJson"];
             readonly label_ids?: string[];
             readonly project_ids?: string[];
+            readonly metadata: components["schemas"]["PageStoredMetadata"];
             description_html: string;
         };
         PageVersion: {
@@ -10068,6 +10183,9 @@ export interface components {
             readonly description_binary: string | null;
             description_html: string;
             description_json: unknown;
+            readonly metadata: components["schemas"]["PageStoredMetadata"];
+            /** @description The version's owner and classification, resolved for display */
+            readonly metadata_display: components["schemas"]["PageMetadata"];
             /** Format: uuid */
             owned_by: string;
             /** Format: date-time */
@@ -10121,6 +10239,7 @@ export interface components {
             logo_props: components["schemas"]["ClientJson"];
             readonly label_ids?: string[];
             readonly project_ids?: string[];
+            readonly metadata: components["schemas"]["PageStoredMetadata"];
             description_html: string;
             /** @description Work items the page mentions */
             issue_ids: string[];
@@ -10693,6 +10812,10 @@ export interface components {
             comment_json?: unknown;
             external_id?: string | null;
             external_source?: string | null;
+        };
+        PatchedPageMetadataUpdateRequest: {
+            owner?: components["schemas"]["PageOwnerRequest"] | null;
+            classification?: (components["schemas"]["PageClassificationEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         PatchedPageUpdateRequest: {
             name?: string;
@@ -25152,6 +25275,65 @@ export interface operations {
             };
         };
     };
+    workspaces_projects_pages_metadata_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+                project_id: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageMetadata"];
+                };
+            };
+        };
+    };
+    workspaces_projects_pages_metadata_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+                project_id: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPageMetadataUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPageMetadataUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedPageMetadataUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageMetadata"];
+                };
+            };
+            /** @description Invalid, locked or archived */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     workspaces_projects_pages_position_create: {
         parameters: {
             query?: never;
@@ -28330,10 +28512,12 @@ export const networkEnumValues: ReadonlyArray<FlattenedDeepRequired<components>[
 export const notificationViewModeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotificationViewModeEnum"]> = ["full", "compact"];
 export const notifyModeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NotifyModeEnum"]> = ["NONE", "ADMINS", "MEMBERS", "CUSTOM"];
 export const pageAccessEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageAccessEnum"]> = [0, 1];
-export const pageApprovalEventActionEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageApprovalEventActionEnum"]> = ["submitted", "approved", "rejected", "review_date_set", "baselined"];
+export const pageApprovalEventActionEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageApprovalEventActionEnum"]> = ["submitted", "approved", "rejected", "review_date_set", "baselined", "converted"];
 export const pageApprovalInForceKindEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageApprovalInForceKindEnum"]> = ["approved", "baseline"];
 export const pageApprovalStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageApprovalStatusEnum"]> = ["draft", "in_review", "approved", "rejected", "baseline"];
+export const pageClassificationEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageClassificationEnum"]> = ["public", "internal", "confidential", "strictly_confidential"];
 export const pageLiveAccessAccessEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageLiveAccessAccessEnum"]> = ["edit", "read"];
+export const pageOwnerKindEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageOwnerKindEnum"]> = ["member", "page", "text"];
 export const pqlDialectEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PqlDialectEnum"]> = ["jql", "plane"];
 export const priorityEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PriorityEnum"]> = ["urgent", "high", "medium", "low", "none"];
 export const projectStateGroupEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProjectStateGroupEnum"]> = ["backlog", "unstarted", "started", "completed", "cancelled"];

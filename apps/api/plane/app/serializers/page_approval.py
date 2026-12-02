@@ -3,13 +3,15 @@
 
 """Page approval payloads, shared by the app API and API v1."""
 
-from django.db.models import BooleanField, Case, F, Q, Value, When
+from django.db.models import BooleanField, Case, F, Q, TextField, Value, When
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import serializers
 
 from plane.db.models import Page, PageApproval, PageApprovalEvent, PageApprover
 from plane.importers.confluence.document_status import parse_document_status
-from plane.utils import page_approval
+from plane.utils import page_approval, page_metadata
 
 STATUS_CHOICES = PageApproval.STATUS_CHOICES
 IN_FORCE_KIND_CHOICES = (
@@ -91,7 +93,8 @@ class PageApprovalStatusSerializer(BaselineFieldsMixin, serializers.Serializer):
     next_review_date = serializers.DateField(allow_null=True)
     is_review_overdue = serializers.BooleanField()
     has_unapproved_changes = serializers.BooleanField(
-        help_text="The page body differs from the version in force (approved or baseline), or nothing is in force"
+        help_text="The page body, owner or classification differs from the version in force (approved or baseline), "
+        "or nothing is in force"
     )
 
 
@@ -230,12 +233,20 @@ class PageApprovalRegisterRowSerializer(BaselineFieldsMixin, serializers.Seriali
     next_review_date = serializers.DateField(allow_null=True)
     is_review_overdue = serializers.BooleanField()
     has_unapproved_changes = serializers.BooleanField()
+    document_owner = page_metadata.PageStoredOwnerSerializer(
+        allow_null=True, help_text="The page's owner from its metadata (not owned_by, its creator)"
+    )
+    document_owner_name = serializers.CharField(allow_blank=True, help_text="document_owner in words")
+    classification = serializers.ChoiceField(choices=page_metadata.CLASSIFICATION_CHOICES, allow_null=True)
+    classification_label = serializers.CharField(allow_blank=True)
 
 
 REGISTER_FIELDS = (
     "id",
     "name",
     "owned_by_id",
+    "workspace_id",
+    "metadata",
     "approval__status",
     "approval__revision",
     "approval__approved_version_id",
@@ -254,6 +265,31 @@ REGISTER_FIELDS = (
 )
 
 
+def _metadata_key(field, key):
+    # a missing key and a JSON null both read as ""
+    return Coalesce(KeyTextTransform(key, field), Value(""), output_field=TextField())
+
+
+# Owner and classification of the page and of both versions that can be in force, as text.
+# Stored owners are normalised (plane.utils.page_metadata) and jsonb prints objects
+# canonically, so comparing their text is comparing their values.
+_METADATA_SOURCES = {
+    "page": "metadata",
+    "approved": "approval__approved_version__metadata",
+    "baseline": "approval__baseline_version__metadata",
+}
+_METADATA_ALIASES = {
+    f"_{source}_{key}": _metadata_key(field, key)
+    for source, field in _METADATA_SOURCES.items()
+    for key in (page_metadata.OWNER, page_metadata.CLASSIFICATION)
+}
+
+
+def _same_metadata(source):
+    """The page's owner and classification equal those of the `source` version ("approved" or "baseline")."""
+    return Q(**{f"_page_{key}": F(f"_{source}_{key}") for key in (page_metadata.OWNER, page_metadata.CLASSIFICATION)})
+
+
 def register_queryset(slug, project_id, user):
     """The project's live pages the user can see, with their approval columns."""
     return (
@@ -264,18 +300,26 @@ def register_queryset(slug, project_id, user):
             archived_at__isnull=True,
         )
         .filter(Q(access=Page.PUBLIC_ACCESS) | Q(owned_by=user))
+        .alias(**_METADATA_ALIASES)
         .annotate(
-            # compared with the version in force: the approved one, else the baseline
+            # compared with the version in force: the approved one, else the baseline.
+            # Body, owner and classification all count (plane.utils.page_approval.has_unapproved_changes).
             unapproved=Case(
                 When(
-                    approval__approved_version__isnull=False,
-                    description_html=F("approval__approved_version__description_html"),
+                    Q(
+                        approval__approved_version__isnull=False,
+                        description_html=F("approval__approved_version__description_html"),
+                    )
+                    & _same_metadata("approved"),
                     then=Value(False),
                 ),
                 When(
-                    approval__approved_version__isnull=True,
-                    approval__baseline_version__isnull=False,
-                    description_html=F("approval__baseline_version__description_html"),
+                    Q(
+                        approval__approved_version__isnull=True,
+                        approval__baseline_version__isnull=False,
+                        description_html=F("approval__baseline_version__description_html"),
+                    )
+                    & _same_metadata("baseline"),
                     then=Value(False),
                 ),
                 default=Value(True),
@@ -306,27 +350,48 @@ def _register_approval(row):
     )
 
 
-def register_rows(rows):
+def register_rows(rows, user=None):
+    rows = list(rows)
     today = timezone.now().date()
-    return [
-        {
-            "page": row["id"],
-            "name": row["name"],
-            "owned_by": row["owned_by_id"],
-            "status": row["approval__status"] or PageApproval.DRAFT,
-            "status_label": page_approval.STATUS_LABELS[row["approval__status"] or PageApproval.DRAFT],
-            **baseline_data(_register_approval(row)),
-            "revision": row["approval__revision"] or 0,
-            "approved_version": row["approval__approved_version_id"],
-            "approved_by": row["approval__approved_by_id"],
-            "approved_at": row["approval__approved_at"],
-            "submitted_at": row["approval__submitted_at"],
-            "next_review_date": row["approval__next_review_date"],
-            "is_review_overdue": bool(row["approval__next_review_date"] and row["approval__next_review_date"] < today),
-            "has_unapproved_changes": row["unapproved"],
-        }
-        for row in rows
-    ]
+    names = {}
+    if rows:
+        names = page_metadata.owner_names(
+            [row["metadata"] for row in rows], workspace_id=rows[0]["workspace_id"], user=user
+        )
+    result = []
+    for row in rows:
+        content = page_metadata.content_of(row["metadata"])
+        owner = content[page_metadata.OWNER]
+        classification = content[page_metadata.CLASSIFICATION]
+        result.append(
+            {
+                **_register_row(row, today),
+                "document_owner": owner,
+                "document_owner_name": names.get(page_metadata.owner_key(owner), "") if owner else "",
+                "classification": classification,
+                "classification_label": page_metadata.CLASSIFICATION_LABELS.get(classification, ""),
+            }
+        )
+    return result
+
+
+def _register_row(row, today):
+    return {
+        "page": row["id"],
+        "name": row["name"],
+        "owned_by": row["owned_by_id"],
+        "status": row["approval__status"] or PageApproval.DRAFT,
+        "status_label": page_approval.STATUS_LABELS[row["approval__status"] or PageApproval.DRAFT],
+        **baseline_data(_register_approval(row)),
+        "revision": row["approval__revision"] or 0,
+        "approved_version": row["approval__approved_version_id"],
+        "approved_by": row["approval__approved_by_id"],
+        "approved_at": row["approval__approved_at"],
+        "submitted_at": row["approval__submitted_at"],
+        "next_review_date": row["approval__next_review_date"],
+        "is_review_overdue": bool(row["approval__next_review_date"] and row["approval__next_review_date"] < today),
+        "has_unapproved_changes": row["unapproved"],
+    }
 
 
 class PageApproverSerializer(serializers.ModelSerializer):
@@ -445,12 +510,20 @@ def baseline_preview(pages):
     pages = list(pages)
     reasons = page_approval.baseline_skip_reasons(pages)
     eligible_ids = [page.id for page in pages if reasons[page.id] in (None, page_approval.LOCKED)]
-    bodies = dict(Page.objects.filter(pk__in=eligible_ids).values_list("id", "description_html"))
+    bodies = {
+        page_id: (html, metadata)
+        for page_id, html, metadata in Page.objects.filter(pk__in=eligible_ids).values_list(
+            "id", "description_html", "metadata"
+        )
+    }
     candidates = []
     for page in pages:
         reason = reasons[page.id]
         eligible = page.id in bodies
-        legacy = parse_document_status(bodies[page.id]) if eligible else None
+        legacy = None
+        if eligible:
+            html, metadata = bodies[page.id]
+            legacy = parse_document_status(html) or page_metadata.legacy_of(metadata)
         candidates.append(
             {
                 "page": page.id,

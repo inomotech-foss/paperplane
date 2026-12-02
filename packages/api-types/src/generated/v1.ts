@@ -3805,6 +3805,8 @@ export interface components {
             logo_props?: unknown;
             external_id?: string | null;
             external_source?: string | null;
+            /** @description Document control fields: owner and classification. Part of the page's content */
+            readonly metadata?: components["schemas"]["PageStoredMetadata"];
             /** Format: uuid */
             readonly workspace?: string;
             /** Format: uuid */
@@ -3860,9 +3862,10 @@ export interface components {
          *     * `rejected` - Rejected
          *     * `review_date_set` - Review date set
          *     * `baselined` - Baselined (migrated, not reviewed in Paperplane)
+         *     * `converted` - Converted (document status table moved into page metadata)
          * @enum {string}
          */
-        PageApprovalEventActionEnum: "submitted" | "approved" | "rejected" | "review_date_set" | "baselined";
+        PageApprovalEventActionEnum: "submitted" | "approved" | "rejected" | "review_date_set" | "baselined" | "converted";
         /**
          * @description * `approved` - Approved in Paperplane
          *     * `baseline` - Baseline (migrated, not reviewed in Paperplane)
@@ -3931,6 +3934,12 @@ export interface components {
             next_review_date: string | null;
             is_review_overdue: boolean;
             has_unapproved_changes: boolean;
+            /** @description The page's owner from its metadata (not owned_by, its creator) */
+            document_owner: components["schemas"]["PageStoredOwner"] | null;
+            /** @description document_owner in words */
+            document_owner_name: string;
+            classification: (components["schemas"]["PageClassificationEnum"] | components["schemas"]["NullEnum"]) | null;
+            classification_label: string;
         };
         PageApprovalReviewDateRequest: {
             /**
@@ -4015,7 +4024,7 @@ export interface components {
             /** Format: date */
             next_review_date: string | null;
             is_review_overdue: boolean;
-            /** @description The page body differs from the version in force (approved or baseline), or nothing is in force */
+            /** @description The page body, owner or classification differs from the version in force (approved or baseline), or nothing is in force */
             has_unapproved_changes: boolean;
         };
         /**
@@ -4031,6 +4040,14 @@ export interface components {
             /** @default  */
             comment: string;
         };
+        /**
+         * @description * `public` - Public
+         *     * `internal` - Internal
+         *     * `confidential` - Confidential
+         *     * `strictly_confidential` - Strictly confidential
+         * @enum {string}
+         */
+        PageClassificationEnum: "public" | "internal" | "confidential" | "strictly_confidential";
         /**
          * @description Base serializer providing common functionality for all model serializers.
          *
@@ -4091,6 +4108,47 @@ export interface components {
             external_id?: string | null;
             external_source?: string | null;
         };
+        PageLegacyStatus: {
+            status: string;
+            approved_by: string;
+            /** Format: date */
+            approved_at: string | null;
+            approved_at_raw: string;
+        };
+        PageLegacyStatusRequest: {
+            status: string;
+            approved_by: string;
+            /** Format: date */
+            approved_at: string | null;
+            approved_at_raw: string;
+        };
+        PageOwner: {
+            kind: components["schemas"]["PageOwnerKindEnum"];
+            /**
+             * Format: uuid
+             * @description User id (member) or page id (page)
+             */
+            id?: string | null;
+            /** @description The owner in words (text) */
+            text?: string;
+        };
+        /**
+         * @description * `member` - Member
+         *     * `page` - Page
+         *     * `text` - Text
+         * @enum {string}
+         */
+        PageOwnerKindEnum: "member" | "page" | "text";
+        PageOwnerRequest: {
+            kind: components["schemas"]["PageOwnerKindEnum"];
+            /**
+             * Format: uuid
+             * @description User id (member) or page id (page)
+             */
+            id?: string | null;
+            /** @description The owner in words (text) */
+            text?: string;
+        };
         /**
          * @description Base serializer providing common functionality for all model serializers.
          *
@@ -4109,6 +4167,51 @@ export interface components {
             logo_props?: unknown;
             external_id?: string | null;
             external_source?: string | null;
+            /** @description Sets metadata.owner: a member, a page (e.g. a role page) or text; null clears it */
+            owner?: components["schemas"]["PageOwnerRequest"] | null;
+            /**
+             * @description Sets metadata.classification; null clears it
+             *
+             *     * `public` - Public
+             *     * `internal` - Internal
+             *     * `confidential` - Confidential
+             *     * `strictly_confidential` - Strictly confidential
+             */
+            classification?: (components["schemas"]["PageClassificationEnum"] | components["schemas"]["NullEnum"]) | null;
+        };
+        /** @description Page.metadata / PageVersion.metadata as stored. Every key is optional. */
+        PageStoredMetadata: {
+            owner?: components["schemas"]["PageStoredOwner"] | null;
+            classification?: (components["schemas"]["PageClassificationEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** @description Document status a Confluence page recorded before it was baselined, as written. Read-only */
+            legacy?: components["schemas"]["PageLegacyStatus"];
+        };
+        /** @description Page.metadata / PageVersion.metadata as stored. Every key is optional. */
+        PageStoredMetadataRequest: {
+            owner?: components["schemas"]["PageStoredOwnerRequest"] | null;
+            classification?: (components["schemas"]["PageClassificationEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** @description Document status a Confluence page recorded before it was baselined, as written. Read-only */
+            legacy?: components["schemas"]["PageLegacyStatusRequest"];
+        };
+        PageStoredOwner: {
+            kind: components["schemas"]["PageOwnerKindEnum"];
+            /**
+             * Format: uuid
+             * @description member and page owners
+             */
+            id?: string;
+            /** @description text owners */
+            text?: string;
+        };
+        PageStoredOwnerRequest: {
+            kind: components["schemas"]["PageOwnerKindEnum"];
+            /**
+             * Format: uuid
+             * @description member and page owners
+             */
+            id?: string;
+            /** @description text owners */
+            text?: string;
         };
         /** @description Version metadata without the body — what a history list needs. */
         PageVersion: {
@@ -4160,7 +4263,7 @@ export interface components {
             external_source?: string | null;
             external_id?: string | null;
         };
-        /** @description A single version including the body it captured. */
+        /** @description A single version including the body and metadata it captured. */
         PageVersionDetail: {
             /** Format: uuid */
             readonly id?: string;
@@ -4170,6 +4273,8 @@ export interface components {
             readonly last_saved_at?: string;
             readonly description_html?: string;
             readonly description_json?: unknown;
+            /** @description Owner and classification as they were in this version */
+            readonly metadata?: components["schemas"]["PageStoredMetadata"];
             /** Format: uuid */
             readonly owned_by?: string;
             readonly sub_pages_data?: unknown;
@@ -4834,6 +4939,17 @@ export interface components {
             logo_props?: unknown;
             external_id?: string | null;
             external_source?: string | null;
+            /** @description Sets metadata.owner: a member, a page (e.g. a role page) or text; null clears it */
+            owner?: components["schemas"]["PageOwnerRequest"] | null;
+            /**
+             * @description Sets metadata.classification; null clears it
+             *
+             *     * `public` - Public
+             *     * `internal` - Internal
+             *     * `confidential` - Confidential
+             *     * `strictly_confidential` - Strictly confidential
+             */
+            classification?: (components["schemas"]["PageClassificationEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         /** @description Serializer for project members. */
         PatchedProjectMemberRequest: {
@@ -16265,9 +16381,11 @@ export const issueRelationCreateRelationTypeEnumValues: ReadonlyArray<FlattenedD
 export const moduleStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModuleStatusEnum"]> = ["backlog", "planned", "in-progress", "paused", "completed", "cancelled"];
 export const networkEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NetworkEnum"]> = [0, 2];
 export const pageAccessEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageAccessEnum"]> = [0, 1];
-export const pageApprovalEventActionEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageApprovalEventActionEnum"]> = ["submitted", "approved", "rejected", "review_date_set", "baselined"];
+export const pageApprovalEventActionEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageApprovalEventActionEnum"]> = ["submitted", "approved", "rejected", "review_date_set", "baselined", "converted"];
 export const pageApprovalInForceKindEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageApprovalInForceKindEnum"]> = ["approved", "baseline"];
 export const pageApprovalStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageApprovalStatusEnum"]> = ["draft", "in_review", "approved", "rejected", "baseline"];
+export const pageClassificationEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageClassificationEnum"]> = ["public", "internal", "confidential", "strictly_confidential"];
+export const pageOwnerKindEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageOwnerKindEnum"]> = ["member", "page", "text"];
 export const priorityEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PriorityEnum"]> = ["urgent", "high", "medium", "low", "none"];
 export const propertyTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PropertyTypeEnum"]> = ["TEXT", "DECIMAL", "OPTION", "DATETIME", "BOOLEAN", "RELATION"];
 export const removeTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RemoveTypeEnum"]> = ["unlink", "delete"];

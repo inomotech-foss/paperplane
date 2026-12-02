@@ -200,7 +200,7 @@ class ProjectPageApprovalRegisterEndpoint(BaseAPIView):
             page_approval.require_enabled(project_id)
         except ApprovalError as error:
             return refused(error)
-        rows = register_rows(register_queryset(slug, project_id, request.user))
+        rows = register_rows(register_queryset(slug, project_id, request.user), request.user)
         return Response(PageApprovalRegisterRowSerializer(rows, many=True).data, status=status.HTTP_200_OK)
 
 

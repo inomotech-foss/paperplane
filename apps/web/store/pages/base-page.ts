@@ -15,6 +15,7 @@ import { ExtendedBasePage } from "@/store/pages/extended-base-page";
 import type { RootStore } from "@/store/root.store";
 // local imports
 import { PageApprovalStore } from "./page-approval.store";
+import { PageMetadataStore } from "./page-metadata.store";
 import { PageEditorInstance } from "./page-editor-info";
 
 export type TBasePage = TPage & {
@@ -48,6 +49,7 @@ export type TBasePage = TPage & {
   // sub-store
   editor: PageEditorInstance;
   approval: PageApprovalStore;
+  documentMetadata: PageMetadataStore;
 };
 
 export type TBasePagePermissions = {
@@ -117,6 +119,7 @@ export class BasePage extends ExtendedBasePage implements TBasePage {
   // sub-store
   editor: PageEditorInstance;
   approval: PageApprovalStore;
+  documentMetadata: PageMetadataStore;
 
   constructor(
     private store: RootStore,
@@ -202,6 +205,9 @@ export class BasePage extends ExtendedBasePage implements TBasePage {
     this.rootStore = store;
     this.editor = new PageEditorInstance();
     this.approval = new PageApprovalStore(store.router.workspaceSlug, page?.project_ids?.[0], page?.id);
+    this.documentMetadata = new PageMetadataStore(store.router.workspaceSlug, page?.project_ids?.[0], page?.id, () =>
+      this.approval.status ? this.approval.fetch() : Promise.resolve()
+    );
 
     const titleDisposer = reaction(
       () => this.name,

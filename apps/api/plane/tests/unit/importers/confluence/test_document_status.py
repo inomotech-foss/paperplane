@@ -10,6 +10,7 @@ import pytest
 from plane.importers.confluence.document_status import (
     MENTIONED_USER,
     LegacyApproval,
+    extract_document_status,
     parse_date,
     parse_document_status,
 )
@@ -173,3 +174,83 @@ def test_broken_html_does_not_raise():
 )
 def test_parse_date(text, expected):
     assert parse_date(text) == expected
+
+
+# --- moving the table into the page metadata ----------------------------------
+
+ROLE = "3f0c1e9a-1111-4222-8333-944455556666"
+ROLE_LINK = f'<a href="/inomo/projects/p/pages/{ROLE}/" rel="noopener noreferrer nofollow">Change manager</a>'
+WITH_ROLE_PAGE = APPROVED.replace(LINK.format("Change manager"), ROLE_LINK)
+
+
+def test_extracts_owner_classification_and_approval():
+    status = extract_document_status(WITH_ROLE_PAGE)
+
+    assert status.owner == {"kind": "page", "id": ROLE}
+    assert status.owner_text == "Change manager"
+    assert status.classification == "internal"
+    assert status.legacy == LegacyApproval(
+        status="approved", approved_by="Roger Knecht", approved_at=date(2025, 11, 3), approved_at_raw="03.11.2025"
+    )
+
+
+def test_removes_the_table_and_its_heading():
+    status = extract_document_status(WITH_ROLE_PAGE)
+
+    assert "<table" not in status.html
+    assert "Document status" not in status.html
+    assert "The change management process" in status.html
+
+
+def test_an_owner_without_a_page_link_is_text():
+    status = extract_document_status(APPROVED)
+
+    # the fixture links to a page id that is not a uuid
+    assert status.owner == {"kind": "text", "text": "Change manager"}
+
+
+def test_a_mentioned_owner_is_a_member():
+    mention = (
+        '<mention-component entity_identifier="165f89a2-52a5-4a42-b754-0953cfa3dc14" '
+        'entity_name="user_mention" id="165f89a2-52a5-4a42-b754-0953cfa3dc14"></mention-component>'
+    )
+    status = extract_document_status(APPROVED.replace(LINK.format("Change manager"), mention))
+
+    assert status.owner == {"kind": "member", "id": "165f89a2-52a5-4a42-b754-0953cfa3dc14"}
+
+
+def test_keeps_rows_it_does_not_understand():
+    extra = "<tr><th>Version</th><td>1.4</td></tr>"
+    status = extract_document_status(APPROVED.replace("</tbody></table>", f"{extra}</tbody></table>"))
+
+    assert "<table" in status.html
+    assert "Version" in status.html and "1.4" in status.html
+    assert "Document status" in status.html
+    assert "Roger Knecht" not in status.html
+    assert "Classification" not in status.html
+
+
+def test_keeps_a_classification_it_cannot_map():
+    status = extract_document_status(APPROVED.replace(LINK.format("Internal"), "Restricted"))
+
+    assert status.classification is None
+    assert "Restricted" in status.html
+
+
+def test_a_page_without_a_status_table_is_left_alone():
+    assert extract_document_status(AI_AGENT) is None
+    assert extract_document_status("<p>No table</p>") is None
+    assert extract_document_status("") is None
+
+
+def test_running_twice_finds_nothing_the_second_time():
+    status = extract_document_status(WITH_ROLE_PAGE)
+
+    assert extract_document_status(status.html) is None
+
+
+def test_an_auto_status_is_kept_as_legacy():
+    status = extract_document_status(AUTO)
+
+    assert status.legacy.status == "AUTO"
+    assert "<table" not in status.html

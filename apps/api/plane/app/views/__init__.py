@@ -220,6 +220,7 @@ from .page.approval import (
     ProjectPageBaselineEndpoint,
 )
 from .page.mention import PageMentionEndpoint
+from .page.metadata import PageMetadataEndpoint
 from .page.comment import PageCommentViewSet, PageCommentReactionViewSet
 
 from .search.base import GlobalSearchEndpoint, SearchEndpoint

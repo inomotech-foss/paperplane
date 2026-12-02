@@ -41,7 +41,19 @@ ACTIONS = (
     Action(
         "update",
         ("project_id", "page_id"),
-        ("name", "description_html", "parent", "access", "color", "is_locked", "external_source", "external_id"),
+        (
+            "name",
+            "description_html",
+            "parent",
+            "access",
+            "color",
+            "is_locked",
+            "external_source",
+            "external_id",
+            "owner_kind",
+            "owner_value",
+            "classification",
+        ),
         note="pass at least one field; only the fields you pass are changed",
     ),
     Action("list_versions", ("project_id", "page_id"), ("cursor", "per_page"), read=True),
@@ -70,6 +82,12 @@ FOOTER = (
     "A locked page refuses every change except a new parent, unlocking included; unlock it in Plane.\n"
     "Each body change is kept as a version: list_versions lists them newest first without their "
     "bodies, retrieve_version returns one with the body it captured.\n"
+    "Page metadata: owner and classification are document control fields of the page, returned by "
+    "retrieve as metadata. To set the owner pass owner_kind member (owner_value: user id), page "
+    "(owner_value: page id, e.g. a role page) or text (owner_value: the owner in words); owner_kind=null "
+    "clears it. classification is public, internal, confidential or strictly_confidential; null clears it. "
+    "They are part of the page's content: changing them is recorded as a version and, with approvals, "
+    "shows as an unapproved change.\n"
     "Approvals, for projects with the page_approvals feature: submit_for_review puts the page in review; "
     "approval_status returns its status (draft, in_review, approved, rejected, baseline), the version in force, "
     "the next review date and the approval log; list_approvals is the document register of the project. "
@@ -123,6 +141,10 @@ def register(mcp: FastMCP) -> None:
         is_locked: bool | None = None,
         external_source: str = "",
         external_id: str = "",
+        # "" leaves the field alone; None clears it.
+        owner_kind: Literal["member", "page", "text", ""] | None = "",
+        owner_value: str = "",
+        classification: Literal["public", "internal", "confidential", "strictly_confidential", ""] | None = "",
         comment: str = "",
         next_review_date: str = "",
         cursor: str = "",
@@ -189,6 +211,15 @@ def register(mcp: FastMCP) -> None:
             data: dict[str, Any] = {field: value for field, value in fields.items() if value is not None}
             if parent != "":
                 data["parent"] = parent
+            if owner_kind is None:
+                data["owner"] = None
+            elif owner_kind:
+                if not owner_value:
+                    return missing(action, "owner_value")
+                key = "text" if owner_kind == "text" else "id"
+                data["owner"] = {"kind": owner_kind, key: owner_value}
+            if classification != "":
+                data["classification"] = classification
             if not data:
                 return missing(action, "a field to change")
             return client.pages._patch(path, data)

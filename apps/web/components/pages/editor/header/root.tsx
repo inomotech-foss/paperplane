@@ -14,6 +14,7 @@ import { cn } from "@plane/utils";
 // store
 import type { TPageInstance } from "@/store/pages/base-page";
 // local imports
+import { PageMetadataWidget } from "../../metadata";
 import { PageCollaborators } from "../page-collaborators";
 import { PageEditorHeaderLogoPicker } from "./logo-picker";
 
@@ -71,6 +72,7 @@ export const PageEditorHeaderRoot = observer(function PageEditorHeaderRoot(props
         <PageCollaborators collaborators={collaborators} />
       </div>
       <PageEditorHeaderLogoPicker className="mt-2 flex w-full flex-shrink-0" page={page} />
+      <PageMetadataWidget page={page} />
     </>
   );
 });

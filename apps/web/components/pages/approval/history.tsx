@@ -84,8 +84,8 @@ const ApprovalEventItem = observer(function ApprovalEventItem({ event }: { event
     <li className="rounded-md bg-layer-1 px-2 py-1.5 text-11">
       <p className="font-medium">{approvalEventLabel(event)}</p>
       <p className="text-tertiary">
-        {actor?.display_name ?? "Unknown user"} · {renderFormattedDate(event.created_at)},{" "}
-        {renderFormattedTime(event.created_at)}
+        {actor?.display_name ?? (event.action === "converted" ? "Data upgrade" : "Unknown user")} ·{" "}
+        {renderFormattedDate(event.created_at)}, {renderFormattedTime(event.created_at)}
       </p>
       {event.legacy_note && <p className="mt-1 text-secondary">{event.legacy_note}</p>}
       {event.comment && <p className="mt-1 whitespace-pre-wrap text-secondary">{event.comment}</p>}

@@ -11,6 +11,7 @@ from plane.maintenance.upgrade import DataUpgrade
 from plane.maintenance.upgrades import (
     backfill_creators,
     backfill_task_creators,
+    document_status_to_metadata,
     normalise_confluence_tables,
     sanitize_stored_html,
 )
@@ -20,4 +21,5 @@ UPGRADES: tuple[DataUpgrade, ...] = (
     backfill_creators.UPGRADE,
     sanitize_stored_html.UPGRADE,
     backfill_task_creators.UPGRADE,
+    document_status_to_metadata.UPGRADE,
 )

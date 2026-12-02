@@ -88,6 +88,12 @@ describe("labels", () => {
     );
   });
 
+  it("labels the conversion of a document status table", () => {
+    expect(approvalEventLabel({ action: "converted", revision: null, next_review_date: null })).toBe(
+      "Document status table moved into the page metadata"
+    );
+  });
+
   it("tells a baseline in force from an approved one", () => {
     expect(isBaselineInForce({ in_force_kind: "baseline" })).toBe(true);
     expect(isBaselineInForce({ in_force_kind: "approved" })).toBe(false);

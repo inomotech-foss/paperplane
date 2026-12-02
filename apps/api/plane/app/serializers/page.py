@@ -10,7 +10,11 @@ import base64
 from .base import BaseSerializer
 from .issue import AttachmentAttributesSerializer
 from .user import UserLiteSerializer
+from drf_spectacular.utils import extend_schema_field
+
+from plane.utils import page_metadata
 from plane.utils.openapi.fields import typed_json
+from plane.utils.page_metadata import PageMetadataField, PageMetadataSerializer
 from plane.utils.page_order import next_sort_order
 from plane.utils.content_validator import (
     validate_binary_data,
@@ -62,6 +66,7 @@ class PageSerializer(BaseSerializer):
     # Many to many
     label_ids = serializers.ListField(child=serializers.UUIDField(), read_only=True)
     project_ids = serializers.ListField(child=serializers.UUIDField(), read_only=True)
+    metadata = PageMetadataField()
 
     class Meta:
         model = Page
@@ -86,8 +91,10 @@ class PageSerializer(BaseSerializer):
             "logo_props",
             "label_ids",
             "project_ids",
+            "metadata",
         ]
-        read_only_fields = ["workspace", "owned_by", "archived_at", "created_by", "updated_by"]
+        # metadata (owner, classification) changes through the page metadata endpoint only
+        read_only_fields = ["workspace", "owned_by", "archived_at", "created_by", "updated_by", "metadata"]
 
     def create(self, validated_data):
         labels = validated_data.pop("labels", None)
@@ -239,6 +246,11 @@ class PageVersionSerializer(BaseSerializer):
 
 
 class PageVersionDetailSerializer(BaseSerializer):
+    metadata = PageMetadataField()
+    metadata_display = serializers.SerializerMethodField(
+        help_text="The version's owner and classification, resolved for display"
+    )
+
     class Meta:
         model = PageVersion
         fields = [
@@ -249,6 +261,8 @@ class PageVersionDetailSerializer(BaseSerializer):
             "description_binary",
             "description_html",
             "description_json",
+            "metadata",
+            "metadata_display",
             "owned_by",
             "created_at",
             "updated_at",
@@ -256,6 +270,12 @@ class PageVersionDetailSerializer(BaseSerializer):
             "updated_by",
         ]
         read_only_fields = ["workspace", "page"]
+
+    @extend_schema_field(PageMetadataSerializer)
+    def get_metadata_display(self, version):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        return page_metadata.display(version.metadata, workspace_id=version.workspace_id, user=user)
 
 
 class PageBinaryUpdateSerializer(serializers.Serializer):
