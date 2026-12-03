@@ -177,12 +177,13 @@ describe("APIService", () => {
   it("reads a binary page description", async () => {
     const bytes = Buffer.from([0, 1, 2, 254, 255]);
     handle = (_req, res) => {
-      res.writeHead(200, { "Content-Type": "application/octet-stream" });
+      res.writeHead(200, { "Content-Type": "application/octet-stream", "X-Description-Generation": "3" });
       res.end(bytes);
     };
     const service = new ProjectPageService({ workspaceSlug: "w", projectId: "p", cookie: "session=abc" });
     const description = await service.fetchDescriptionBinary("1");
-    expect(description.equals(bytes)).toBe(true);
+    expect(description.binary.equals(bytes)).toBe(true);
+    expect(description.generation).toBe(3);
     expect(seen).toMatchObject({
       method: "GET",
       url: "/api/workspaces/w/projects/p/pages/1/description/",

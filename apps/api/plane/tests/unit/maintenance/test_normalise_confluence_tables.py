@@ -88,7 +88,9 @@ class TestNormaliseConfluenceTables:
         assert (totals["scanned"], totals["rewritten"]) == (1, 1)
         publish.assert_called_once()
         event = publish.call_args.args[0]
-        assert (event["page"], event["html"]) == (str(page.id), page.description_html)
+        # a new generation of the document: open copies of the old body are discarded
+        assert page.description_generation == 1
+        assert event == {"page": str(page.id), "generation": 1}
 
     def test_tells_the_live_servers_only_on_commit(
         self, make_page: MakePage, publish: mock.MagicMock, django_capture_on_commit_callbacks: CaptureOnCommit
@@ -143,7 +145,8 @@ class TestNormaliseConfluenceTables:
         assert page.description_html == CLEAN_TABLE
         assert not PageVersion.objects.filter(page=page).exists()
         assert totals["rebuilt"] == 1
-        assert publish.call_args.args[0]["html"] == CLEAN_TABLE
+        assert publish.call_args.args[0] == {"page": str(page.id), "generation": page.description_generation}
+        assert page.description_generation == 1
 
     def test_a_clean_table_without_a_stored_document_is_unchanged(
         self, make_page: MakePage, publish: mock.MagicMock, django_capture_on_commit_callbacks: CaptureOnCommit

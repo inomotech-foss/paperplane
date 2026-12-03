@@ -92,6 +92,14 @@ export type TDocumentPayload = {
   description_binary: string;
   description_html: string;
   description_json: object;
+  /** The generation of the document the binary was taken from. The API refuses a save of an older one. */
+  description_generation?: number;
+};
+
+/** A page's stored Yjs document and the generation it belongs to (null when the API does not send one). */
+export type TStoredPageDescription = {
+  binary: ArrayBuffer;
+  generation: number | null;
 };
 
 export type TWebhookConnectionQueryParams = {

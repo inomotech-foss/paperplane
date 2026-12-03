@@ -5,6 +5,7 @@
  */
 
 import { z } from "zod";
+import { DOCUMENT_GENERATION_HEADER, parseDocumentGeneration } from "@plane/editor/lib";
 import { logger } from "@plane/logger";
 import type { TDocumentPayload, TPage } from "@plane/types";
 // services
@@ -48,13 +49,23 @@ export abstract class PageCoreService extends APIService {
     }
   }
 
-  async fetchDescriptionBinary(pageId: string, signal?: AbortSignal): Promise<Buffer> {
+  /**
+   * The stored document, with the generation it belongs to. The generation is null when the API does not send one.
+   */
+  async fetchDescriptionBinary(
+    pageId: string,
+    signal?: AbortSignal
+  ): Promise<{ binary: Buffer; generation: number | null }> {
     try {
-      const body = await this.requestBinary("GET", `${this.basePath}/pages/${pageId}/description/`, {
-        headers: { "Content-Type": "application/octet-stream" },
-        signal,
-      });
-      return Buffer.from(body);
+      const { body, headers } = await this.requestBinaryWithHeaders(
+        "GET",
+        `${this.basePath}/pages/${pageId}/description/`,
+        { headers: { "Content-Type": "application/octet-stream" }, signal }
+      );
+      return {
+        binary: Buffer.from(body),
+        generation: parseDocumentGeneration(headers.get(DOCUMENT_GENERATION_HEADER)),
+      };
     } catch (error) {
       const appError = new AppError(error, {
         context: { operation: "fetchDescriptionBinary", pageId },

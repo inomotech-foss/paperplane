@@ -10,11 +10,15 @@ import {
   getAllDocumentFormatsFromDocumentEditorBinaryData,
   getBinaryDataFromDocumentEditorHTMLString,
 } from "@plane/editor/server";
+import { getDocumentGeneration, setDocumentGeneration } from "@plane/editor/lib";
 import type { TDocumentPayload } from "@plane/types";
 import { logger } from "@plane/logger";
 // lib
+import { publishContentEvent } from "@/lib/content-events";
+import { clientIdForGeneration, isDocumentReplaced, replaceDocument } from "@/lib/document-generation";
 import { DocumentLoadTimeoutError } from "@/lib/document-load-timeout";
 import { AppError } from "@/lib/errors";
+import { redisManager } from "@/redis";
 // services
 import { getPageService } from "@/services/page/handler";
 // type
@@ -29,18 +33,25 @@ const DEFAULT_LOAD_TIMEOUT_MS = 30_000;
 
 type TPageService = ReturnType<typeof getPageService>;
 
-const fetchBinary = async (service: TPageService, pageId: string, signal: AbortSignal) => {
-  const response = await service.fetchDescriptionBinary(pageId, signal);
-  const binaryData = new Uint8Array(response);
-  if (binaryData.byteLength > 0) return binaryData;
+type TStoredDocument = { binary: Uint8Array; generation: number | null };
 
-  // if binary data is empty, convert HTML to binary data
+const withGeneration = (payload: TDocumentPayload, generation: number | null): TDocumentPayload =>
+  generation === null ? payload : { ...payload, description_generation: generation };
+
+const fetchBinary = async (service: TPageService, pageId: string, signal: AbortSignal): Promise<TStoredDocument> => {
+  const { binary, generation } = await service.fetchDescriptionBinary(pageId, signal);
+  const binaryData = new Uint8Array(binary);
+  if (binaryData.byteLength > 0) return { binary: binaryData, generation };
+
+  // if binary data is empty, convert HTML to binary data. The body was written outside the editor, or never opened.
   const pageDetails = await service.fetchDetails(pageId, signal);
   const convertedBinaryData = getBinaryDataFromDocumentEditorHTMLString(
     pageDetails.description_html ?? "<p></p>",
-    pageDetails.name
+    pageDetails.name,
+    // servers loading the page at once build the same document, so their copies merge without doubling it
+    generation === null ? {} : { clientID: clientIdForGeneration(pageId, generation) }
   );
-  if (!convertedBinaryData) return binaryData;
+  if (!convertedBinaryData) return { binary: binaryData, generation };
   // save the converted binary data back to the database
   try {
     const { contentBinaryEncoded, contentHTML, contentJSON } = getAllDocumentFormatsFromDocumentEditorBinaryData(
@@ -52,16 +63,17 @@ const fetchBinary = async (service: TPageService, pageId: string, signal: AbortS
       description_html: contentHTML,
       description_json: contentJSON,
     };
-    await service.updateDescriptionBinary(pageId, payload, signal);
+    await service.updateDescriptionBinary(pageId, withGeneration(payload, generation), signal);
   } catch (e) {
     const error = new AppError(e);
+    // A refused save means the body was replaced again meanwhile. The event for it drops this document.
     logger.error("Failed to save binary after first conversion from html:", error);
   }
-  return convertedBinaryData;
+  return { binary: convertedBinaryData, generation };
 };
 
 const fetchDocument = async (
-  { context, documentName: pageId, instance }: FetchPayloadWithContext,
+  { context, documentName: pageId, instance, document }: FetchPayloadWithContext,
   loadTimeoutMs: number
 ) => {
   // One deadline for the whole fetch. The load then fails while it is still the pending one, so no
@@ -76,7 +88,9 @@ const fetchDocument = async (
   });
   try {
     const service = getPageService(context.documentType, context);
-    return await Promise.race([fetchBinary(service, pageId, signal), deadline]);
+    const { binary, generation } = await Promise.race([fetchBinary(service, pageId, signal), deadline]);
+    if (generation !== null) setDocumentGeneration(document, generation);
+    return binary;
   } catch (error) {
     if (error instanceof DocumentLoadTimeoutError) {
       logger.error("Error in fetching document", new AppError(error, { context: { pageId } }));
@@ -92,8 +106,21 @@ const fetchDocument = async (
   }
 };
 
+/**
+ * The body was replaced outside the editor since this document was loaded, so the API refused to save it over the
+ * new one. Every server drops its copy, and the editors discard theirs.
+ */
+const dropReplacedDocument = async (data: StorePayloadWithContext) => {
+  const generation = (getDocumentGeneration(data.document) ?? 0) + 1;
+  logger.warn(`Page ${data.documentName} was replaced outside the editor, its open copy is dropped unsaved`);
+  await publishContentEvent(redisManager.getClient(), data.documentName, generation);
+  void replaceDocument(data.instance, data.document, generation);
+};
+
 const storeDocument = async (data: StorePayloadWithContext) => {
   const { context, state: pageBinaryData, documentName: pageId, instance } = data;
+  // its body was replaced outside the editor: saving it would bring the old body back
+  if (isDocumentReplaced(data.document)) return;
   try {
     const service = getPageService(context.documentType, context);
     // convert binary data to all formats
@@ -107,10 +134,14 @@ const storeDocument = async (data: StorePayloadWithContext) => {
       description_html: contentHTML,
       description_json: contentJSON,
     };
-    await service.updateDescriptionBinary(pageId, payload);
+    await service.updateDescriptionBinary(pageId, withGeneration(payload, getDocumentGeneration(data.document)));
     if (context.userId) void broadcastSaved(instance, pageId, context);
   } catch (error) {
     const appError = new AppError(error, { context: { pageId } });
+    if (appError.statusCode === 409) {
+      await dropReplacedDocument(data);
+      return;
+    }
     logger.error("Error in updating document:", appError);
 
     // Check error types
