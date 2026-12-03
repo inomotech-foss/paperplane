@@ -53,6 +53,7 @@ ACTIONS = (
             "owner_kind",
             "owner_value",
             "classification",
+            "managed",
         ),
         note="pass at least one field; only the fields you pass are changed",
     ),
@@ -72,6 +73,12 @@ ACTIONS = (
         ("comment",),
         note="page approvers and project admins only",
     ),
+    Action(
+        "snapshot",
+        ("project_id", "page_id"),
+        ("name", "label"),
+        note="copies the page as it is now into a page under it that nobody can ever change",
+    ),
 )
 
 FOOTER = (
@@ -80,6 +87,11 @@ FOOTER = (
     "access is the page access level: 0 public, 1 private. Only the page owner can change it.\n"
     "parent is the UUID of the page to nest under; parent=null moves the page to the top level.\n"
     "A locked page refuses every change except a new parent, unlocking included; unlock it in Plane.\n"
+    "Managed pages are records an integration generates: managed=true (bot users only) locks the page for "
+    "everyone but the calling bot, which keeps writing it; managed=false releases it. retrieve shows the bot "
+    "as managed_by. Do not edit a managed page by hand; change its source.\n"
+    "snapshot freezes a page for an audit or a management review: the copy, under the page, is titled "
+    "'<page> - Snapshot <label or date>' unless a name is given, carries frozen_at and can never be changed.\n"
     "Each body change is kept as a version: list_versions lists them newest first without their "
     "bodies, retrieve_version returns one with the body it captured.\n"
     "Page metadata: owner and classification are document control fields of the page, returned by "
@@ -127,6 +139,7 @@ def register(mcp: FastMCP) -> None:
             "approval_status",
             "list_approvals",
             "set_review_date",
+            "snapshot",
         ],
         project_id: str = "",
         page_id: str = "",
@@ -145,6 +158,8 @@ def register(mcp: FastMCP) -> None:
         owner_kind: Literal["member", "page", "text", ""] | None = "",
         owner_value: str = "",
         classification: Literal["public", "internal", "confidential", "strictly_confidential", ""] | None = "",
+        managed: bool | None = None,
+        label: str = "",
         comment: str = "",
         next_review_date: str = "",
         cursor: str = "",
@@ -205,6 +220,7 @@ def register(mcp: FastMCP) -> None:
                 "access": access,
                 "color": opt(color),
                 "is_locked": is_locked,
+                "managed": managed,
                 "external_source": opt(external_source),
                 "external_id": opt(external_id),
             }
@@ -244,6 +260,10 @@ def register(mcp: FastMCP) -> None:
             return client.pages._post(
                 f"{path}/approval/review-date", {"next_review_date": next_review_date, "comment": comment}
             )
+
+        if action == "snapshot":
+            body = {field: value for field, value in {"name": name, "label": label}.items() if value}
+            return client.pages._post(f"{path}/snapshot", body)
 
         if action == "list_versions":
             return envelope(client.pages._get(f"{path}/versions", params=page_params(cursor, per_page)))

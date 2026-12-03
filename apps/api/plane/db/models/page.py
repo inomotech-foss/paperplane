@@ -63,6 +63,19 @@ class Page(ChangeTrackerMixin, BaseModel):
     # Document control fields (owner, classification), see plane.utils.page_metadata.
     # Part of the content: versions copy them and a change needs a new approval.
     metadata = models.JSONField(default=dict, blank=True)
+    # A page an integration generates (a record): the bot user whose API token
+    # writes it. It is locked for everyone else; only this user, or a project
+    # admin releasing it, lifts the lock. See plane.utils.page_control.
+    managed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="managed_pages",
+    )
+    # Set on a snapshot, a copy of a page taken for an audit or a review. A
+    # frozen page stays locked: nobody can unlock it or change its content.
+    frozen_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = "Page"

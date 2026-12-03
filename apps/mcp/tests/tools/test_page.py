@@ -176,6 +176,7 @@ def test_agents_cannot_baseline_either(registered):
         "update",
         "submit_for_review",
         "set_review_date",
+        "snapshot",
     }
 
 
@@ -208,3 +209,29 @@ def test_page_approvals_is_a_project_feature(registered, spy):
 
     data = spy.recorder.only().kwargs["data"]
     assert data.model_dump(exclude_none=True) == {"page_approvals": True}
+
+
+def test_update_marks_the_page_managed(registered, spy):
+    registered["page"].fn(action="update", project_id="p", page_id="pg", managed=True)
+
+    assert spy.recorder.only().kwargs["data"] == {"managed": True}
+
+
+def test_update_releases_a_managed_page(registered, spy):
+    registered["page"].fn(action="update", project_id="p", page_id="pg", managed=False)
+
+    assert spy.recorder.only().kwargs["data"] == {"managed": False}
+
+
+def test_snapshot(registered, spy):
+    registered["page"].fn(action="snapshot", project_id="p", page_id="pg", label="Management review 2026")
+
+    call = spy.recorder.only()
+    assert call.method == "pages._post"
+    assert call.kwargs == {"endpoint": f"{PAGE}/snapshot", "data": {"label": "Management review 2026"}}
+
+
+def test_snapshot_with_a_name(registered, spy):
+    registered["page"].fn(action="snapshot", project_id="p", page_id="pg", name="Audit 2026-12")
+
+    assert spy.recorder.only().kwargs["data"] == {"name": "Audit 2026-12"}

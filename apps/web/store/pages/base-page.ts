@@ -101,6 +101,8 @@ export class BasePage extends ExtendedBasePage implements TBasePage {
   access: EPageAccess | undefined;
   is_favorite: boolean;
   is_locked: boolean;
+  managed_by: string | null;
+  frozen_at: string | null;
   archived_at: string | null | undefined;
   workspace: string | undefined;
   project_ids?: string[] | undefined;
@@ -141,6 +143,8 @@ export class BasePage extends ExtendedBasePage implements TBasePage {
     this.access = page?.access || EPageAccess.PUBLIC;
     this.is_favorite = page?.is_favorite || false;
     this.is_locked = page?.is_locked || false;
+    this.managed_by = page?.managed_by ?? null;
+    this.frozen_at = page?.frozen_at ?? null;
     this.archived_at = page?.archived_at || undefined;
     this.workspace = page?.workspace || undefined;
     this.project_ids = page?.project_ids || undefined;
@@ -167,6 +171,8 @@ export class BasePage extends ExtendedBasePage implements TBasePage {
       access: observable.ref,
       is_favorite: observable.ref,
       is_locked: observable.ref,
+      managed_by: observable.ref,
+      frozen_at: observable.ref,
       archived_at: observable.ref,
       workspace: observable.ref,
       project_ids: observable,
@@ -251,6 +257,8 @@ export class BasePage extends ExtendedBasePage implements TBasePage {
       logo_props: this.logo_props,
       is_favorite: this.is_favorite,
       is_locked: this.is_locked,
+      managed_by: this.managed_by,
+      frozen_at: this.frozen_at,
       archived_at: this.archived_at,
       workspace: this.workspace,
       project_ids: this.project_ids,
@@ -410,12 +418,18 @@ export class BasePage extends ExtendedBasePage implements TBasePage {
    */
   unlock = async ({ shouldSync = true }) => {
     const pageIsLocked = this.is_locked;
-    runInAction(() => (this.is_locked = false));
+    const managedBy = this.managed_by;
+    // unlocking a managed page releases it from its bot
+    runInAction(() => {
+      this.is_locked = false;
+      this.managed_by = null;
+    });
 
     if (shouldSync) {
       await this.services.unlock().catch((error: unknown) => {
         runInAction(() => {
           this.is_locked = pageIsLocked;
+          this.managed_by = managedBy;
         });
         throw error;
       });

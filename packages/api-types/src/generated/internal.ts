@@ -9346,6 +9346,10 @@ export interface components {
             sort_order: number;
             readonly is_favorite?: boolean;
             is_locked: boolean;
+            /** Format: uuid */
+            readonly managed_by: string | null;
+            /** Format: date-time */
+            readonly frozen_at: string | null;
             /** Format: date */
             readonly archived_at: string | null;
             /** Format: uuid */
@@ -9883,6 +9887,10 @@ export interface components {
             sort_order: number;
             readonly is_favorite?: boolean;
             is_locked: boolean;
+            /** Format: uuid */
+            readonly managed_by: string | null;
+            /** Format: date-time */
+            readonly frozen_at: string | null;
             /** Format: date */
             readonly archived_at: string | null;
             /** Format: uuid */
@@ -10119,6 +10127,10 @@ export interface components {
             readonly sort_order: number;
             readonly is_favorite?: boolean;
             is_locked: boolean;
+            /** Format: uuid */
+            readonly managed_by: string | null;
+            /** Format: date-time */
+            readonly frozen_at: string | null;
             /** Format: date */
             readonly archived_at: string | null;
             /** Format: uuid */
@@ -10217,6 +10229,10 @@ export interface components {
             sort_order: number;
             readonly is_favorite?: boolean;
             is_locked: boolean;
+            /** Format: uuid */
+            readonly managed_by: string | null;
+            /** Format: date-time */
+            readonly frozen_at: string | null;
             /** Format: date */
             readonly archived_at: string | null;
             /** Format: uuid */

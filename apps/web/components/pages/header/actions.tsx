@@ -17,6 +17,7 @@ import { PageCopyLinkControl } from "./copy-link-control";
 import { PageFavoriteControl } from "./favorite-control";
 import { PageOfflineBadge } from "./offline-badge";
 import { PageLockControl } from "./lock-control";
+import { PageManagedBadge } from "./managed-badge";
 
 type Props = {
   page: TPageInstance;
@@ -31,6 +32,7 @@ export const PageHeaderActions = observer(function PageHeaderActions(props: Prop
       <PageApprovalHeaderControl page={page} />
       <PageArchivedBadge page={page} />
       <PageOfflineBadge page={page} />
+      <PageManagedBadge page={page} />
       <PageLockControl page={page} />
       <PageCopyLinkControl page={page} />
       <PageFavoriteControl page={page} />

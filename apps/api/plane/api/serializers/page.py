@@ -30,6 +30,12 @@ class PageSerializer(BaseSerializer):
         allow_null=True,
         help_text="Sets metadata.classification; null clears it",
     )
+    managed = serializers.BooleanField(
+        write_only=True,
+        required=False,
+        help_text="true marks the page managed by the calling bot user: locked for everyone else, "
+        "written only with this bot's API token. false releases it. Bot users only",
+    )
 
     class Meta:
         model = Page
@@ -41,6 +47,9 @@ class PageSerializer(BaseSerializer):
             "access",
             "color",
             "is_locked",
+            "managed",
+            "managed_by",
+            "frozen_at",
             "archived_at",
             "view_props",
             "logo_props",
@@ -59,6 +68,8 @@ class PageSerializer(BaseSerializer):
         read_only_fields = [
             "workspace",
             "owned_by",
+            "managed_by",
+            "frozen_at",
             "archived_at",
             "created_at",
             "updated_at",
@@ -104,3 +115,18 @@ class PageSerializer(BaseSerializer):
         if metadata is not None:
             validated_data["metadata"] = metadata
         return super().update(instance, validated_data)
+
+
+class PageSnapshotSerializer(serializers.Serializer):
+    name = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=255,
+        help_text="Title of the snapshot; defaults to '<page name> - Snapshot <label or today's date>'",
+    )
+    label = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=100,
+        help_text="What the snapshot is for, e.g. 'Management review 2026'; used in the default title",
+    )

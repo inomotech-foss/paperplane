@@ -7,6 +7,7 @@ from django.urls import path
 from plane.api.views import (
     PageListCreateAPIEndpoint,
     PageDetailAPIEndpoint,
+    PageSnapshotAPIEndpoint,
     PageCommentListCreateAPIEndpoint,
     PageCommentDetailAPIEndpoint,
     PageCommentResolveAPIEndpoint,
@@ -29,6 +30,11 @@ urlpatterns = [
         "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/",
         PageDetailAPIEndpoint.as_view(http_method_names=["get", "patch"]),
         name="pages",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/snapshot/",
+        PageSnapshotAPIEndpoint.as_view(http_method_names=["post"]),
+        name="page-snapshot",
     ),
     path(
         "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/comments/",

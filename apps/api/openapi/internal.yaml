@@ -28698,6 +28698,16 @@ components:
           readOnly: true
         is_locked:
           type: boolean
+        managed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        frozen_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         archived_at:
           type: string
           format: date
@@ -28756,6 +28766,8 @@ components:
       - parent
       - sort_order
       - is_locked
+      - managed_by
+      - frozen_at
       - archived_at
       - workspace
       - created_at
@@ -29853,6 +29865,16 @@ components:
           readOnly: true
         is_locked:
           type: boolean
+        managed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        frozen_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         archived_at:
           type: string
           format: date
@@ -29913,6 +29935,8 @@ components:
       - parent
       - sort_order
       - is_locked
+      - managed_by
+      - frozen_at
       - archived_at
       - workspace
       - created_at
@@ -30403,6 +30427,16 @@ components:
           readOnly: true
         is_locked:
           type: boolean
+        managed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        frozen_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         archived_at:
           type: string
           format: date
@@ -30463,6 +30497,8 @@ components:
       - parent
       - sort_order
       - is_locked
+      - managed_by
+      - frozen_at
       - archived_at
       - workspace
       - created_at
@@ -30630,6 +30666,16 @@ components:
           readOnly: true
         is_locked:
           type: boolean
+        managed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        frozen_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         archived_at:
           type: string
           format: date
@@ -30696,6 +30742,8 @@ components:
       - parent
       - sort_order
       - is_locked
+      - managed_by
+      - frozen_at
       - archived_at
       - workspace
       - created_at

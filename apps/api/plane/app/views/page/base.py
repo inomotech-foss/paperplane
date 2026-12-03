@@ -63,7 +63,8 @@ from plane.db.models import (
 )
 from plane.utils.error_codes import ERROR_CODES
 from plane.utils.live_access import notify_live_access_changed
-from plane.utils.page_order import PagePlacementError, move_page, next_sort_order, placement_error_response
+from plane.utils.page_control import PageControlError, check_unlock, copy_page, queue_copy_tasks
+from plane.utils.page_order import PagePlacementError, move_page, placement_error_response
 from plane.utils.order_queryset import PAGE_ORDER_BY_ALLOWLIST, sanitize_order_by
 
 # Local imports
@@ -71,7 +72,6 @@ from ..base import BaseAPIView, BaseViewSet
 from plane.bgtasks.page_transaction_task import page_transaction
 from plane.bgtasks.page_version_task import track_page_version
 from plane.bgtasks.recent_visited_task import recent_visited_task
-from plane.bgtasks.copy_s3_object import copy_s3_objects_of_description_and_assets
 from plane.app.permissions import ProjectPagePermission
 
 
@@ -326,7 +326,14 @@ class PageViewSet(BaseViewSet):
             project_pages__deleted_at__isnull=True,
         )
 
+        try:
+            check_unlock(page, request.user, project_id)
+        except PageControlError as error:
+            return Response(error.payload(), status=status.HTTP_400_BAD_REQUEST)
+
         page.is_locked = False
+        # a project admin unlocking a managed page takes it back from its bot
+        page.managed_by = None
         page.save()
 
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -700,41 +707,8 @@ class PageDuplicateEndpoint(BaseAPIView):
         if page.access == Page.PRIVATE_ACCESS and page.owned_by_id != request.user.id:
             return Response({"error": "Permission denied"}, status=status.HTTP_403_FORBIDDEN)
 
-        # get all the project ids where page is present
-        project_ids = ProjectPage.objects.filter(page_id=page_id).values_list("project_id", flat=True)
-
-        page.pk = None
-        page.name = f"{page.name} (Copy)"
-        page.description_binary = None
-        page.owned_by = request.user
-        page.created_by = request.user
-        page.updated_by = request.user
-        page.sort_order = next_sort_order(project_id, page.parent_id)
-        page.save()
-
-        for project_id in project_ids:
-            ProjectPage.objects.create(
-                workspace_id=page.workspace_id,
-                project_id=project_id,
-                page_id=page.id,
-                created_by_id=page.created_by_id,
-                updated_by_id=page.updated_by_id,
-            )
-
-        page_transaction.delay(
-            new_description_html=page.description_html,
-            old_description_html=None,
-            page_id=page.id,
-        )
-
-        # Copy the s3 objects uploaded in the page
-        copy_s3_objects_of_description_and_assets.delay(
-            entity_name="PAGE",
-            entity_identifier=page.id,
-            project_id=project_id,
-            slug=slug,
-            user_id=request.user.id,
-        )
+        page = copy_page(page, project_id, request.user, name=f"{page.name} (Copy)", parent_id=page.parent_id)
+        queue_copy_tasks(page, project_id, slug, request.user.id)
 
         page = (
             Page.objects.filter(pk=page.id)

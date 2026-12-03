@@ -17,6 +17,7 @@ const projectPageService = new ProjectPageService();
 // store
 import { BasePage } from "./base-page";
 import type { TPageInstance } from "./base-page";
+import { canLockPage } from "./page-control";
 
 export type TProjectPage = TPageInstance;
 
@@ -125,7 +126,12 @@ export class ProjectPage extends BasePage implements TProjectPage {
    */
   get canCurrentUserLockPage() {
     const highestRole = this.getHighestRoleAcrossProjects();
-    return this.isCurrentUserOwner || highestRole === EUserPermissions.ADMIN;
+    return canLockPage({
+      frozenAt: this.frozen_at,
+      managedBy: this.managed_by,
+      isOwner: this.isCurrentUserOwner,
+      isProjectAdmin: highestRole === EUserPermissions.ADMIN,
+    });
   }
 
   /**

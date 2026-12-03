@@ -19,6 +19,10 @@ export type TPage = {
   id: string | undefined;
   is_favorite: boolean;
   is_locked: boolean;
+  /** The bot user that generates the page; it is read-only for everyone else. */
+  managed_by?: string | null;
+  /** When the page was taken as a snapshot; a snapshot can never be changed. */
+  frozen_at?: string | null;
   label_ids: string[] | undefined;
   name: string | undefined;
   owned_by: string | undefined;

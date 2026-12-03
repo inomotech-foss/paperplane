@@ -22,6 +22,8 @@ const row: ApiSchema<"Page"> = {
   parent: null,
   sort_order: 1,
   is_locked: false,
+  managed_by: null,
+  frozen_at: null,
   archived_at: null,
   workspace: "w1",
   created_at: "c",
@@ -40,6 +42,15 @@ describe("toPage", () => {
     const page = toPage(row);
     expect(page).toMatchObject({ access: EPageAccess.PRIVATE, is_favorite: false, label_ids: ["l1"] });
     expect(page.logo_props).toEqual({ in_use: "emoji" });
+  });
+
+  it("keeps who manages the page and when it was frozen", () => {
+    expect(toPage({ ...row, is_locked: true, managed_by: "bot" })).toMatchObject({
+      is_locked: true,
+      managed_by: "bot",
+      frozen_at: null,
+    });
+    expect(toPage({ ...row, frozen_at: "2026-12-03T10:00:00Z" }).frozen_at).toBe("2026-12-03T10:00:00Z");
   });
 
   it("only sets the description when the endpoint sends it", () => {
