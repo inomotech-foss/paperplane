@@ -68,7 +68,7 @@ from .member import (
     WorkspaceMemberLiteAPISerializer,
     ProjectMemberLiteAPISerializer,
 )
-from .page import PageSerializer
+from .page import PageSerializer, PageSnapshotSerializer
 from .page_comment import PageCommentSerializer as PageCommentAPISerializer
 from .page_version import (
     PageVersionSerializer as PageVersionAPISerializer,

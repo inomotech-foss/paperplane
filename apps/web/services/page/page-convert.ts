@@ -31,6 +31,8 @@ export function toPage(row: TPageRow): TPage {
     sort_order: row.sort_order,
     is_favorite: row.is_favorite ?? false,
     is_locked: row.is_locked,
+    managed_by: row.managed_by,
+    frozen_at: row.frozen_at,
     archived_at: row.archived_at,
     workspace: row.workspace,
     created_at: row.created_at,

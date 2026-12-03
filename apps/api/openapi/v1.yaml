@@ -9235,6 +9235,74 @@ paths:
               schema:
                 $ref: '#/components/schemas/PageComment'
           description: ''
+  /api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/snapshot/:
+    post:
+      operationId: snapshot_page
+      description: Copy the page as it is now into a new page under it that can never
+        be changed, e.g. a record as it stood for an audit or a management review.
+        The snapshot keeps the body, owner and classification, and gets its own copies
+        of the images. Nobody can unlock it.
+      summary: Snapshot page
+      parameters:
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        description: Project ID
+        required: true
+        examples:
+          ExampleProjectID:
+            value: 550e8400-e29b-41d4-a716-446655440000
+            summary: Example project ID
+            description: A typical project UUID
+      - in: path
+        name: slug
+        schema:
+          type: string
+        description: Workspace slug
+        required: true
+        examples:
+          ExampleWorkspace:
+            value: my-workspace
+            summary: Example workspace
+            description: A typical workspace slug
+      tags:
+      - Pages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PageSnapshotRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PageSnapshotRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PageSnapshotRequest'
+      security:
+      - ApiKeyAuthentication: []
+      responses:
+        '401':
+          description: Authentication credentials were not provided or are invalid.
+        '403':
+          description: Permission denied. User lacks required permissions.
+        '404':
+          description: The requested resource was not found.
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page'
+          description: Snapshot created
+        '400':
+          description: Invalid request data provided
   /api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/versions/:
     get:
       operationId: list_page_versions
@@ -18963,6 +19031,16 @@ components:
           maxLength: 255
         is_locked:
           type: boolean
+        managed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        frozen_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
         archived_at:
           type: string
           format: date
@@ -19648,6 +19726,12 @@ components:
           maxLength: 255
         is_locked:
           type: boolean
+        managed:
+          type: boolean
+          writeOnly: true
+          description: 'true marks the page managed by the calling bot user: locked
+            for everyone else, written only with this bot''s API token. false releases
+            it. Bot users only'
         view_props: {}
         logo_props: {}
         external_id:
@@ -19678,6 +19762,19 @@ components:
           oneOf:
           - $ref: '#/components/schemas/PageClassificationEnum'
           - $ref: '#/components/schemas/NullEnum'
+    PageSnapshotRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Title of the snapshot; defaults to '<page name> - Snapshot
+            <label or today's date>'
+          maxLength: 255
+        label:
+          type: string
+          description: What the snapshot is for, e.g. 'Management review 2026'; used
+            in the default title
+          maxLength: 100
     PageStoredMetadata:
       type: object
       description: Page.metadata / PageVersion.metadata as stored. Every key is optional.
@@ -21590,6 +21687,12 @@ components:
           maxLength: 255
         is_locked:
           type: boolean
+        managed:
+          type: boolean
+          writeOnly: true
+          description: 'true marks the page managed by the calling bot user: locked
+            for everyone else, written only with this bot''s API token. false releases
+            it. Bot users only'
         view_props: {}
         logo_props: {}
         external_id:

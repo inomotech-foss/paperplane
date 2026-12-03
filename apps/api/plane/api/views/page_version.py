@@ -19,6 +19,7 @@ from plane.api.serializers.page_version import (
 )
 from plane.app.permissions import ProjectPagePermission
 from plane.db.models import Page, PageVersion
+from plane.utils.page_control import frozen_error, managed_error
 from plane.utils.html_processor import strip_tags
 from plane.utils.openapi import (
     page_docs,
@@ -130,6 +131,11 @@ class PageVersionListCreateAPIEndpoint(BaseAPIView):
         page = Page.objects.filter(pk=page_id, workspace__slug=slug, projects__id=project_id).first()
         if not page:
             return Response({"error": "Page does not exist"}, status=status.HTTP_404_NOT_FOUND)
+        # the history of a snapshot is closed, and only its bot adds to a managed page's
+        if page.frozen_at is not None:
+            return Response(frozen_error().payload(), status=status.HTTP_400_BAD_REQUEST)
+        if page.managed_by_id is not None and page.managed_by_id != request.user.id:
+            return Response(managed_error().payload(), status=status.HTTP_400_BAD_REQUEST)
 
         # one query for the whole batch instead of one per entry
         incoming = {

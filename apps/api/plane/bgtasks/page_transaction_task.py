@@ -16,6 +16,7 @@ from bs4 import BeautifulSoup
 from celery import shared_task
 from plane.db.models import Page, PageLog, WorkspaceMember
 from plane.utils.exception_logger import log_exception
+from plane.utils.page_index import reindex_page_properties
 
 logger = logging.getLogger("plane.worker")
 
@@ -101,7 +102,18 @@ def page_transaction(new_description_html, old_description_html, page_id, actor_
 
     User mentions added in a save by ``actor_id`` stay pending until
     ``notify_page_mentions`` sends them. Without an actor nothing is notified.
+
+    Every save of the body comes through here, so it also refreshes the
+    page's property index that the page-properties query block reads.
     """
+    _log_components(new_description_html, old_description_html, page_id, actor_id)
+    try:
+        reindex_page_properties(page_id)
+    except Exception as e:
+        log_exception(e)
+
+
+def _log_components(new_description_html, old_description_html, page_id, actor_id):
     try:
         page = Page.objects.get(pk=page_id)
 

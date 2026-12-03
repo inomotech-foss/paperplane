@@ -76,8 +76,8 @@ def fresh(page):
     return Page.all_objects.get(pk=page.pk)
 
 
-def test_is_registered_last():
-    assert UPGRADES[-1] is upgrade.UPGRADE
+def test_is_registered():
+    assert upgrade.UPGRADE in UPGRADES
 
 
 def test_moves_the_table_into_the_metadata(make_page, role, publish, django_capture_on_commit_callbacks):

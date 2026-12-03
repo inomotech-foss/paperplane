@@ -81,6 +81,8 @@ class PageSerializer(BaseSerializer):
             "sort_order",
             "is_favorite",
             "is_locked",
+            "managed_by",
+            "frozen_at",
             "archived_at",
             "workspace",
             "created_at",
@@ -94,7 +96,17 @@ class PageSerializer(BaseSerializer):
             "metadata",
         ]
         # metadata (owner, classification) changes through the page metadata endpoint only
-        read_only_fields = ["workspace", "owned_by", "archived_at", "created_by", "updated_by", "metadata"]
+        # managed_by and frozen_at change through API v1 (managed) and snapshots only, see plane.utils.page_control
+        read_only_fields = [
+            "workspace",
+            "owned_by",
+            "archived_at",
+            "created_by",
+            "updated_by",
+            "metadata",
+            "managed_by",
+            "frozen_at",
+        ]
 
     def create(self, validated_data):
         labels = validated_data.pop("labels", None)

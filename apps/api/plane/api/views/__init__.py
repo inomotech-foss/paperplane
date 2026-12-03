@@ -72,7 +72,7 @@ from .user import UserEndpoint
 
 from .invite import WorkspaceInvitationsViewset
 
-from .page import PageListCreateAPIEndpoint, PageDetailAPIEndpoint
+from .page import PageListCreateAPIEndpoint, PageDetailAPIEndpoint, PageSnapshotAPIEndpoint
 from .page_comment import (
     PageCommentListCreateAPIEndpoint,
     PageCommentDetailAPIEndpoint,

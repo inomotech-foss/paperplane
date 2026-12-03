@@ -1362,6 +1362,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/snapshot/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Snapshot page
+         * @description Copy the page as it is now into a new page under it that can never be changed, e.g. a record as it stood for an audit or a management review. The snapshot keeps the body, owner and classification, and gets its own copies of the images. Nobody can unlock it.
+         */
+        post: operations["snapshot_page"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/versions/": {
         parameters: {
             query?: never;
@@ -3799,6 +3819,10 @@ export interface components {
             access?: components["schemas"]["PageAccessEnum"];
             color?: string;
             is_locked?: boolean;
+            /** Format: uuid */
+            readonly managed_by?: string | null;
+            /** Format: date-time */
+            readonly frozen_at?: string | null;
             /** Format: date */
             readonly archived_at?: string | null;
             view_props?: unknown;
@@ -4163,6 +4187,8 @@ export interface components {
             access?: components["schemas"]["PageAccessEnum"];
             color?: string;
             is_locked?: boolean;
+            /** @description true marks the page managed by the calling bot user: locked for everyone else, written only with this bot's API token. false releases it. Bot users only */
+            managed?: boolean;
             view_props?: unknown;
             logo_props?: unknown;
             external_id?: string | null;
@@ -4178,6 +4204,12 @@ export interface components {
              *     * `strictly_confidential` - Strictly confidential
              */
             classification?: (components["schemas"]["PageClassificationEnum"] | components["schemas"]["NullEnum"]) | null;
+        };
+        PageSnapshotRequest: {
+            /** @description Title of the snapshot; defaults to '<page name> - Snapshot <label or today's date>' */
+            name?: string;
+            /** @description What the snapshot is for, e.g. 'Management review 2026'; used in the default title */
+            label?: string;
         };
         /** @description Page.metadata / PageVersion.metadata as stored. Every key is optional. */
         PageStoredMetadata: {
@@ -4935,6 +4967,8 @@ export interface components {
             access?: components["schemas"]["PageAccessEnum"];
             color?: string;
             is_locked?: boolean;
+            /** @description true marks the page managed by the calling bot user: locked for everyone else, written only with this bot's API token. false releases it. Bot users only */
+            managed?: boolean;
             view_props?: unknown;
             logo_props?: unknown;
             external_id?: string | null;
@@ -11528,6 +11562,66 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageComment"];
                 };
+            };
+        };
+    };
+    snapshot_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+                /** @description Project ID */
+                project_id: string;
+                /** @description Workspace slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PageSnapshotRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PageSnapshotRequest"];
+                "multipart/form-data": components["schemas"]["PageSnapshotRequest"];
+            };
+        };
+        responses: {
+            /** @description Snapshot created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"];
+                };
+            };
+            /** @description Invalid request data provided */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication credentials were not provided or are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission denied. User lacks required permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

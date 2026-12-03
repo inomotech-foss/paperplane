@@ -15,12 +15,23 @@ from rest_framework.response import Response
 from drf_spectacular.utils import OpenApiResponse, OpenApiRequest
 
 # Module imports
-from plane.api.serializers import PageSerializer
-from plane.app.permissions import ProjectEntityPermission
+from plane.api.serializers import PageSerializer, PageSnapshotSerializer
+from plane.app.permissions import ProjectEntityPermission, ProjectPagePermission
 from plane.bgtasks.page_transaction_task import page_transaction
 from plane.bgtasks.page_version_task import track_page_version
 from plane.db.models import Page, Project, ProjectPage
 from plane.utils import page_metadata
+from plane.utils.page_control import (
+    PageControlError,
+    copy_page,
+    frozen_error,
+    managed_changes,
+    managed_error,
+    may_write_locked,
+    queue_copy_tasks,
+    readable_page,
+    snapshot_name,
+)
 from plane.utils.live_content import notify_live_content_replaced
 from plane.utils.page_order import PagePlacementError, move_page, next_sort_order, placement_error_response
 from .base import BaseAPIView
@@ -117,10 +128,16 @@ class PageListCreateAPIEndpoint(BaseAPIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            try:
+                control = managed_changes(None, request.user, serializer.validated_data.pop("managed", False))
+            except PageControlError as error:
+                return Response(error.payload(), status=status.HTTP_400_BAD_REQUEST)
+
             page = serializer.save(
                 workspace_id=project.workspace_id,
                 owned_by_id=request.user.id,
                 sort_order=next_sort_order(project_id, parent.id if parent else None),
+                **control,
             )
             # Link the page to the project
             ProjectPage.objects.create(
@@ -129,6 +146,13 @@ class PageListCreateAPIEndpoint(BaseAPIView):
                 page_id=page.id,
                 created_by_id=page.created_by_id,
                 updated_by_id=page.updated_by_id,
+            )
+            # the same index and mention tracking a page created in the app gets
+            page_transaction.delay(
+                new_description_html=page.description_html,
+                old_description_html=None,
+                page_id=str(page.id),
+                actor_id=str(request.user.id),
             )
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -236,8 +260,12 @@ class PageDetailAPIEndpoint(BaseAPIView):
         """
         page = self.get_queryset().get(pk=page_id)
 
-        # a lock freezes the content, not the position in the tree
-        if page.is_locked and set(request.data) - {"parent"}:
+        # a lock freezes the content, not the position in the tree; a managed page's bot writes through it
+        if page.is_locked and set(request.data) - {"parent"} and not may_write_locked(page, request.user):
+            if page.frozen_at is not None:
+                return Response(frozen_error().payload(), status=status.HTTP_400_BAD_REQUEST)
+            if page.managed_by_id is not None:
+                return Response(managed_error().payload(), status=status.HTTP_400_BAD_REQUEST)
             return Response({"error": "Page is locked"}, status=status.HTTP_400_BAD_REQUEST)
 
         # Only update access if the page owner is the requesting user
@@ -249,6 +277,15 @@ class PageDetailAPIEndpoint(BaseAPIView):
 
         serializer = PageSerializer(page, data=request.data, partial=True)
         if serializer.is_valid():
+            # managed decides the lock of a managed page: it is released with managed=false, not unlocked
+            managed = serializer.validated_data.pop("managed", None)
+            if page.managed_by_id is not None or managed:
+                serializer.validated_data.pop("is_locked", None)
+            try:
+                control = {} if managed is None else managed_changes(page, request.user, managed)
+            except PageControlError as error:
+                return Response(error.payload(), status=status.HTTP_400_BAD_REQUEST)
+
             if (
                 request.data.get("external_id")
                 and (page.external_id != str(request.data.get("external_id")))
@@ -285,7 +322,7 @@ class PageDetailAPIEndpoint(BaseAPIView):
                         if parent_id != page.parent_id:
                             # a new parent puts the page at the end of its new siblings
                             serializer.instance, _ = move_page(page.id, project_id, request.user, parent_id)
-                    serializer.save(**derived)
+                    serializer.save(**derived, **control)
                     if content_changed:
                         # an open document would otherwise save its old body over this one
                         notify_live_content_replaced(
@@ -314,3 +351,36 @@ class PageDetailAPIEndpoint(BaseAPIView):
                 )
             return Response(serializer.data, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class PageSnapshotAPIEndpoint(BaseAPIView):
+    """Page snapshot endpoint"""
+
+    permission_classes = [ProjectPagePermission]
+
+    @page_docs(
+        operation_id="snapshot_page",
+        summary="Snapshot page",
+        description=(
+            "Copy the page as it is now into a new page under it that can never be changed, "
+            "e.g. a record as it stood for an audit or a management review. The snapshot keeps the body, "
+            "owner and classification, and gets its own copies of the images. Nobody can unlock it."
+        ),
+        request=OpenApiRequest(request=PageSnapshotSerializer),
+        responses={
+            201: OpenApiResponse(description="Snapshot created", response=PageSerializer),
+            400: INVALID_REQUEST_RESPONSE,
+        },
+    )
+    def post(self, request, slug, project_id, page_id):
+        """Snapshot page"""
+        page = readable_page(slug, project_id, page_id, request.user)
+        if page is None:
+            return Response({"error": "Page not found"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = PageSnapshotSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        name = serializer.validated_data.get("name") or snapshot_name(page, serializer.validated_data.get("label"))
+        with transaction.atomic():
+            snapshot = copy_page(page, project_id, request.user, name=name, parent_id=page.id, frozen=True)
+        queue_copy_tasks(snapshot, project_id, slug, request.user.id, version=True)
+        return Response(PageSerializer(snapshot).data, status=status.HTTP_201_CREATED)
