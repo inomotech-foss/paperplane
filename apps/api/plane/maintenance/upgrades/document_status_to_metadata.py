@@ -44,7 +44,7 @@ from plane.maintenance.upgrade import Batch, DataUpgrade, JsonValue, keyset_batc
 from plane.utils import page_metadata
 from plane.utils.content_validator import validate_html_content
 from plane.utils.html_processor import strip_tags
-from plane.utils.live_content import notify_live_content_replaced
+from plane.utils.live_content import notify_live_content_replaced, replaced_description
 
 logger = logging.getLogger("plane.maintenance")
 
@@ -147,9 +147,8 @@ def _write(page: Page, approval: PageApproval | None, kind: str | None, new_html
         written = Page.all_objects.filter(pk=page.pk, description_html=page.description_html).update(
             description_html=new_html,
             description_stripped=strip_tags(new_html),
-            description_binary=None,
-            description_json={},
             metadata=metadata,
+            **replaced_description(),
         )
         if not written:
             logger.info("Page %s changed while its document status was converted, skipped", page.id)
@@ -170,8 +169,8 @@ def _write(page: Page, approval: PageApproval | None, kind: str | None, new_html
             metadata=metadata,
             sub_pages_data={},
         )
-        # an open document would otherwise save the table back
-        notify_live_content_replaced(page=page.id, description_html=new_html)
+        # an open document is reloaded, so it cannot save the table back
+        notify_live_content_replaced(page=page.id)
     return BASELINE_CONVERTED if baseline_converted else CONVERTED
 
 

@@ -7,7 +7,11 @@
 import { Buffer } from "buffer";
 import type { Extensions, JSONContent } from "@tiptap/core";
 import { getSchema } from "@tiptap/core";
-import { prosemirrorJSONToYDoc, yXmlFragmentToProseMirrorRootNode } from "@tiptap/y-tiptap";
+import {
+  prosemirrorJSONToYDoc,
+  prosemirrorJSONToYXmlFragment,
+  yXmlFragmentToProseMirrorRootNode,
+} from "@tiptap/y-tiptap";
 import * as Y from "yjs";
 // extensions
 import type { TDocumentPayload } from "@plane/types";
@@ -111,9 +115,34 @@ export const createDocumentCodecs = ({ generateHTML, generateJSON }: HTMLCodec) 
    * @param {string} [title] - Optional title to append to the document
    * @returns {Uint8Array}
    */
-  const getBinaryDataFromDocumentEditorHTMLString = (descriptionHTML: string, title?: string): Uint8Array => {
+  /**
+   * With a `clientID`, the same HTML and title always give the same bytes, so servers that build a page's document
+   * from its HTML at the same time build the same one, and their copies merge without duplicating the body.
+   */
+  const getBinaryDataFromDocumentEditorHTMLString = (
+    descriptionHTML: string,
+    title?: string,
+    options: { clientID?: number } = {}
+  ): Uint8Array => {
     // convert HTML to JSON
     const contentJSON = generateJSON(descriptionHTML ?? "<p></p>", DOCUMENT_EDITOR_EXTENSIONS);
+    if (options.clientID !== undefined) {
+      const doc = new Y.Doc();
+      doc.clientID = options.clientID;
+      try {
+        prosemirrorJSONToYXmlFragment(documentEditorSchema, contentJSON, doc.getXmlFragment("default"));
+        if (title != null) {
+          prosemirrorJSONToYXmlFragment(
+            documentEditorSchema,
+            generateTitleProsemirrorJson(title),
+            doc.getXmlFragment("title")
+          );
+        }
+        return Y.encodeStateAsUpdate(doc);
+      } finally {
+        doc.destroy();
+      }
+    }
     // convert JSON to Y.Doc format
     const transformedData = prosemirrorJSONToYDoc(documentEditorSchema, contentJSON, "default");
 

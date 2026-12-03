@@ -15,6 +15,8 @@ import type { CollaborationState } from "@/types/collaboration";
 type TCloseHandler = (event: { event?: { code?: number } }) => void;
 type TUnsyncedHandler = (data: { number: number }) => void;
 type TConfig = {
+  document?: Y.Doc;
+  token?: () => Promise<string>;
   onAuthenticationFailed?: (data: { reason: string }) => void;
   onAuthenticated?: () => void;
   onConnect?: () => void;
@@ -34,15 +36,17 @@ const websocketProvider = {
 let config: TConfig = {};
 let closeHandler: TCloseHandler | null = null;
 let unsyncedHandler: TUnsyncedHandler | null = null;
-const providerState = { document: new Y.Doc(), hasUnsyncedChanges: false };
+const providerState = { document: new Y.Doc(), hasUnsyncedChanges: false, created: 0, destroyed: 0 };
 
 vi.mock("@hocuspocus/provider", () => ({
   HocuspocusProvider: class {
-    document = new Y.Doc();
+    document: Y.Doc;
     configuration = { websocketProvider };
     constructor(options: TConfig) {
       config = options;
+      this.document = options.document ?? new Y.Doc();
       providerState.document = this.document;
+      providerState.created++;
     }
     get hasUnsyncedChanges() {
       return providerState.hasUnsyncedChanges;
@@ -52,22 +56,57 @@ vi.mock("@hocuspocus/provider", () => ({
       if (event === "unsyncedChanges") unsyncedHandler = handler;
     }
     off() {}
-    destroy() {}
+    destroy() {
+      providerState.destroyed++;
+    }
   },
+}));
+
+// The local copies in IndexedDB, by page: their stored values and whether they were cleared
+const localCopies = vi.hoisted(() => ({
+  values: new Map<string, unknown>(),
+  cleared: 0,
+  created: 0,
 }));
 
 vi.mock("y-indexeddb", () => ({
   IndexeddbPersistence: class {
+    doc: Y.Doc;
+    whenSynced: Promise<unknown>;
+    constructor(_name: string, doc: Y.Doc) {
+      this.doc = doc;
+      this.whenSynced = Promise.resolve(this);
+      localCopies.created++;
+    }
     on() {}
     off() {}
-    destroy() {}
+    destroy() {
+      return Promise.resolve();
+    }
+    get(key: string) {
+      return Promise.resolve(localCopies.values.get(key));
+    }
+    set(key: string, value: unknown) {
+      localCopies.values.set(key, value);
+      return Promise.resolve(value);
+    }
+    clearData() {
+      localCopies.cleared++;
+      localCopies.values.clear();
+      return Promise.resolve();
+    }
   },
 }));
 
 let states: CollaborationState[] = [];
 
 const Harness = ({ docId = "doc" }: { docId?: string }) => {
-  useYjsSetup({ docId, serverUrl: "ws://live", authToken: "t", onStateChange: (state) => states.push(state) });
+  useYjsSetup({
+    docId,
+    serverUrl: "ws://live",
+    authToken: JSON.stringify({ id: "u", cookie: "c" }),
+    onStateChange: (state) => states.push(state),
+  });
   return null;
 };
 
@@ -337,5 +376,93 @@ describe("useYjsSetup unsynced changes", () => {
     await act(async () => root.render(createElement(Harness, { docId: "other" })));
     act(() => config.onConnect?.());
     expect(lastState()?.hasUnsyncedChanges).toBe(false);
+  });
+});
+
+/** The generation the hook declares in its token. */
+const declared = async (): Promise<unknown> => {
+  const token: unknown = JSON.parse((await config.token?.()) ?? "{}");
+  return typeof token === "object" && token !== null && "generation" in token ? token.generation : "missing";
+};
+
+describe("useYjsSetup document generations", () => {
+  let root: ReturnType<typeof createRoot>;
+
+  beforeEach(async () => {
+    Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+    states = [];
+    localCopies.values.clear();
+    localCopies.cleared = 0;
+    localCopies.created = 0;
+    providerState.created = 0;
+    providerState.destroyed = 0;
+    websocketProvider.shouldConnect = true;
+    socket.readyState = WebSocket.OPEN;
+    root = createRoot(document.createElement("div"));
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+  });
+
+  it("connects an empty page without a generation, and keeps the one the server reports", async () => {
+    await act(async () => root.render(createElement(Harness)));
+    await expect(declared()).resolves.toBeNull();
+
+    act(() => config.onStateless?.({ payload: JSON.stringify({ type: "document_generation", generation: 3 }) }));
+    typeLocally();
+
+    await expect(declared()).resolves.toBe(3);
+    expect(localCopies.values.get("document-generation")).toBe(3);
+  });
+
+  it("declares the generation of the local copy it loaded", async () => {
+    localCopies.values.set("document-generation", 2);
+    await act(async () => root.render(createElement(Harness)));
+
+    await expect(declared()).resolves.toBe(2);
+    const token: unknown = JSON.parse((await config.token?.()) ?? "{}");
+    expect(token).toMatchObject({ id: "u", cookie: "c" });
+  });
+
+  it("declares a local copy of unknown generation as unknown, so the server never merges it", async () => {
+    await act(async () => root.render(createElement(Harness)));
+    typeLocally();
+
+    await expect(declared()).resolves.toBe(-1);
+  });
+
+  it.each([
+    [
+      "the server reports the body as replaced",
+      () => ({ payload: JSON.stringify({ type: "document_replaced", generation: 4 }) }),
+    ],
+  ])("discards the document and its local copy when %s", async (_case, message) => {
+    await act(async () => root.render(createElement(Harness)));
+    const first = providerState.document;
+    typeLocally();
+
+    await act(async () => config.onStateless?.(message()));
+
+    expect(localCopies.cleared).toBe(1);
+    expect(providerState.destroyed).toBeGreaterThanOrEqual(1);
+    expect(providerState.created).toBe(2);
+    expect(providerState.document).not.toBe(first);
+    expect(providerState.document.store.clients.size).toBe(0);
+    await expect(declared()).resolves.toBeNull();
+  });
+
+  it("discards the document and its local copy when the server refuses a replaced generation", async () => {
+    localCopies.values.set("document-generation", 1);
+    await act(async () => root.render(createElement(Harness)));
+    typeLocally();
+
+    await act(async () => config.onAuthenticationFailed?.({ reason: "document-replaced" }));
+
+    expect(localCopies.cleared).toBe(1);
+    expect(providerState.created).toBe(2);
+    await expect(declared()).resolves.toBeNull();
+    // a refusal for this reason is not an authentication failure the page shows
+    expect(lastStage()?.kind).not.toBe("disconnected");
   });
 });

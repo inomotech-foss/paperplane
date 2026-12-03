@@ -75,7 +75,7 @@ export class PdfExportService extends Effect.Service<PdfExportService>()("PdfExp
         yield* Effect.logDebug("PDF_EXPORT: Fetching page content", { requestId, pageId });
 
         const descriptionBinary = yield* tryAsync(
-          () => pageService.fetchDescriptionBinary(pageId),
+          async () => (await pageService.fetchDescriptionBinary(pageId)).binary,
           (cause) =>
             new PdfContentFetchError({
               message: "Failed to fetch page content",

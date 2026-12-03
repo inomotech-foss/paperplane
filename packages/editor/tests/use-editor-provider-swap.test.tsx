@@ -20,9 +20,10 @@ const persistedDocs: Y.Doc[] = [];
 
 vi.mock("@hocuspocus/provider", () => ({
   HocuspocusProvider: class {
-    document = new Y.Doc();
+    document: Y.Doc;
     configuration = { websocketProvider: { shouldConnect: true, disconnect() {}, connect() {} } };
-    constructor() {
+    constructor(options: { document?: Y.Doc }) {
+      this.document = options.document ?? new Y.Doc();
       providerDocs.push(this.document);
     }
     on() {}
@@ -39,12 +40,21 @@ vi.mock("@/extensions", async () => {
 
 vi.mock("y-indexeddb", () => ({
   IndexeddbPersistence: class {
+    doc: Y.Doc;
+    whenSynced: Promise<unknown>;
     constructor(_name: string, doc: Y.Doc) {
+      this.doc = doc;
+      this.whenSynced = Promise.resolve(this);
       persistedDocs.push(doc);
     }
     on() {}
     off() {}
-    destroy() {}
+    destroy() {
+      return Promise.resolve();
+    }
+    get() {
+      return Promise.resolve(undefined);
+    }
   },
 }));
 

@@ -10,8 +10,18 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 // indexeddb
 import { IndexeddbPersistence } from "y-indexeddb";
 // yjs
-import type * as Y from "yjs";
+import * as Y from "yjs";
 // helpers
+import {
+  DOCUMENT_GENERATION_MESSAGE,
+  DOCUMENT_REPLACED_MESSAGE,
+  DOCUMENT_REPLACED_REASON,
+  declaredDocumentGeneration,
+  getDocumentGeneration,
+  parseDocumentGeneration,
+  readDocumentGenerationMessage,
+  setDocumentGeneration,
+} from "@/helpers/document-generation";
 import { STORED_PAGE_ORIGIN } from "@/helpers/yjs-utils";
 // types
 import type { CollaborationState, CollabStage, CollaborationError } from "@/types/collaboration";
@@ -60,6 +70,23 @@ const readForceCloseCode = (payload: string): number | null => {
   }
 };
 
+// Where the generation of the local copy is kept, next to the copy itself
+const LOCAL_GENERATION_KEY = "document-generation";
+
+/** The token with the generation the local copy belongs to, so the server can refuse a copy of a replaced body. */
+const withGeneration = (authToken: string, generation: number | null): string => {
+  let token: unknown;
+  try {
+    token = JSON.parse(authToken);
+  } catch {
+    return authToken;
+  }
+  if (typeof token !== "object" || token === null || Array.isArray(token)) return authToken;
+  return JSON.stringify({ ...token, generation });
+};
+
+type TYjsSession = { provider: HocuspocusProvider; ydoc: Y.Doc; local: IndexeddbPersistence };
+
 export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange, options }: UseYjsSetupArgs) => {
   const authTimeoutMs = options?.authTimeoutMs ?? DEFAULT_AUTH_TIMEOUT_MS;
   const syncTimeoutMs = options?.syncTimeoutMs ?? DEFAULT_SYNC_TIMEOUT_MS;
@@ -70,8 +97,10 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange, option
   const [hasCachedContent, setHasCachedContent] = useState(false);
   const [isCacheReady, setIsCacheReady] = useState(false);
 
-  // Provider and Y.Doc in state (nullable until effect runs)
-  const [yjsSession, setYjsSession] = useState<{ provider: HocuspocusProvider; ydoc: Y.Doc } | null>(null);
+  // Provider, Y.Doc and its local copy in state (nullable until effect runs)
+  const [yjsSession, setYjsSession] = useState<TYjsSession | null>(null);
+  // Raised when the page body was replaced outside the editor, to start over with an empty document
+  const [sessionKey, setSessionKey] = useState(0);
 
   // Use refs for values that need to be mutated from callbacks
   const retryCountRef = useRef(0);
@@ -95,6 +124,24 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange, option
     hasUnsyncedChangesRef.current = false;
     let syncTimer: ReturnType<typeof setTimeout> | undefined;
     let isAuthenticatedWithoutSync = false;
+    let isReplaced = false;
+
+    // The local copy in IndexedDB loads into the document before the first connection, so the token can say which
+    // generation the document holds. A copy of a replaced body is then refused before any of it reaches the server.
+    const ydoc = new Y.Doc();
+    const local = new IndexeddbPersistence(docId, ydoc);
+    const loadLocalGeneration = async () => {
+      await local.whenSynced;
+      const stored = parseDocumentGeneration(await local.get(LOCAL_GENERATION_KEY));
+      if (stored !== null && getDocumentGeneration(ydoc) === null) setDocumentGeneration(ydoc, stored);
+    };
+    const localGenerationLoaded = loadLocalGeneration().catch((error: unknown) =>
+      console.error("Error reading the local copy's generation:", error)
+    );
+    const getToken = async () => {
+      await localGenerationLoaded;
+      return withGeneration(authToken, declaredDocumentGeneration(ydoc));
+    };
 
     const reportState = () => {
       const current = stageRef.current;
@@ -148,9 +195,24 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange, option
       if (!isSyncTimeout(stageRef.current)) setStageTo({ kind: "awaiting-sync" });
     };
 
+    // The page body was replaced outside the editor. The document and its local copy hold the old body, and Yjs would
+    // merge it back into the new one, so both are discarded and the page loads again from the server.
+    const discardAndReload = () => {
+      if (isReplaced || isDisposedRef.current) return;
+      isReplaced = true;
+      permanentlyStopProvider();
+      setIsCacheReady(false);
+      setHasCachedContent(false);
+      local
+        .clearData()
+        .catch((error: unknown) => console.error("Error discarding the local copy of a replaced page:", error))
+        .finally(() => setSessionKey((key) => key + 1));
+    };
+
     const provider = new HocuspocusProvider({
       name: docId,
-      token: authToken,
+      document: ydoc,
+      token: getToken,
       url: serverUrl,
       onAuthenticated: () => {
         if (isDisposedRef.current) return;
@@ -159,6 +221,10 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange, option
       },
       onAuthenticationFailed: ({ reason }) => {
         if (isDisposedRef.current) return;
+        if (reason === DOCUMENT_REPLACED_REASON) {
+          discardAndReload();
+          return;
+        }
         if (reason === DOCUMENT_LOAD_TIMEOUT_REASON) {
           reportSyncTimeout("The server could not load the document");
           return;
@@ -190,6 +256,18 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange, option
         }
       },
       onStateless: ({ payload }) => {
+        const generationMessage = readDocumentGenerationMessage(payload);
+        if (generationMessage?.type === DOCUMENT_REPLACED_MESSAGE) {
+          discardAndReload();
+          return;
+        }
+        if (generationMessage?.type === DOCUMENT_GENERATION_MESSAGE) {
+          setDocumentGeneration(ydoc, generationMessage.generation);
+          local
+            .set(LOCAL_GENERATION_KEY, generationMessage.generation)
+            .catch((error: unknown) => console.error("Error storing the local copy's generation:", error));
+          return;
+        }
         const code = readForceCloseCode(payload);
         if (code === null) return;
         forcedCloseSignalRef.current = true;
@@ -217,7 +295,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange, option
       }
     };
 
-    const permanentlyStopProvider = () => {
+    function permanentlyStopProvider() {
       isDisposedRef.current = true;
       stopSyncWatchdog();
 
@@ -227,7 +305,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange, option
       } catch (error) {
         console.error(`Error destroying provider:`, error);
       }
-    };
+    }
 
     const handleClose = (closeEvent: { event?: { code?: number; reason?: string } }) => {
       if (isDisposedRef.current) return;
@@ -313,7 +391,7 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange, option
     provider.document.on("update", handleDocumentUpdate);
     provider.on("unsyncedChanges", handleUnsyncedChanges);
 
-    setYjsSession({ provider, ydoc: provider.document });
+    setYjsSession({ provider, ydoc, local });
 
     // Handle page visibility changes (sleep/wake, tab switching)
     const handleVisibilityChange = (event?: Event) => {
@@ -384,33 +462,35 @@ export const useYjsSetup = ({ docId, serverUrl, authToken, onStateChange, option
       window.removeEventListener("online", handleOnline);
 
       permanentlyStopProvider();
-    };
-  }, [docId, serverUrl, authToken, authTimeoutMs, syncTimeoutMs]);
-
-  // IndexedDB persistence lifecycle
-  useEffect(() => {
-    if (!yjsSession) return;
-
-    const idbPersistence = new IndexeddbPersistence(docId, yjsSession.provider.document);
-
-    const onIdbSynced = () => {
-      const yFragment = idbPersistence.doc.getXmlFragment("default");
-      const docLength = yFragment?.length ?? 0;
-      setIsCacheReady(true);
-      setHasCachedContent(docLength > 0);
-    };
-
-    idbPersistence.on("synced", onIdbSynced);
-
-    return () => {
-      idbPersistence.off("synced", onIdbSynced);
-      try {
-        idbPersistence.destroy();
-      } catch (error) {
-        console.error(`Error destroying local provider:`, error);
+      // a discarded copy is destroyed by clearing it
+      if (!isReplaced) {
+        try {
+          void local.destroy();
+        } catch (error) {
+          console.error(`Error destroying local provider:`, error);
+        }
       }
     };
-  }, [docId, yjsSession]);
+    // sessionKey starts a new session, with an empty document, after the page body was replaced
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+  }, [docId, serverUrl, authToken, authTimeoutMs, syncTimeoutMs, sessionKey]);
+
+  // Cache readiness of the local copy
+  useEffect(() => {
+    if (!yjsSession) return;
+    let isCurrent = true;
+    const { local } = yjsSession;
+    const markCacheReady = async () => {
+      await local.whenSynced;
+      if (!isCurrent) return;
+      setIsCacheReady(true);
+      setHasCachedContent(local.doc.getXmlFragment("default").length > 0);
+    };
+    void markCacheReady();
+    return () => {
+      isCurrent = false;
+    };
+  }, [yjsSession]);
 
   // Observe Y.Doc content changes to update hasCachedContent (catches fallback scenario)
   useEffect(() => {

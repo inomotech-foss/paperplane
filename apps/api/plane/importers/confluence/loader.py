@@ -30,6 +30,7 @@ from plane.db.models.state import DEFAULT_STATES
 from plane.utils import page_metadata
 from plane.utils.content_validator import validate_html_content
 from plane.utils.issue_type import link_starter_type
+from plane.utils.live_content import notify_live_content_replaced, replaced_description
 
 from ..users import UserMatcher
 from .assets import AttachmentUploader
@@ -771,11 +772,11 @@ class ConfluenceLoader:
             # reach this point.
             Page.objects.filter(pk=record.pk).update(
                 description_html=description_html,
-                description_binary=None,
-                description_json={},
                 metadata=metadata,
                 updated_at=page.updated_at,
+                **replaced_description(),
             )
+            notify_live_content_replaced(page=record.pk)
             self._seed_version(record, page, description_html, metadata)
             self._write_index(record, result, users, summary)
 
@@ -797,8 +798,9 @@ class ConfluenceLoader:
             return
         if created or stale:
             Page.objects.filter(pk=record.pk).update(
-                description_html=CONTAINER_HTML, description_binary=None, description_json={}, description_stripped=""
+                description_html=CONTAINER_HTML, description_stripped="", **replaced_description()
             )
+            notify_live_content_replaced(page=record.pk)
         versions = self._clean_placeholder_versions(record)
         if replaced:
             summary.placeholders_replaced += 1
