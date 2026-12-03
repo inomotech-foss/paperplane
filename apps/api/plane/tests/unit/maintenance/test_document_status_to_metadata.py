@@ -93,7 +93,9 @@ def test_moves_the_table_into_the_metadata(make_page, role, publish, django_capt
     assert page.metadata["legacy"]["approved_by"] == "Roger Knecht"
     assert "<table" not in page.description_html and "Policy text" in page.description_html
     assert page.description_binary is None
-    assert publish.called
+    # a new generation of the document: open copies of the table are discarded, not saved back
+    assert page.description_generation == 1
+    publish.assert_called_once_with({"page": str(page.id), "generation": 1})
     assert PageVersion.objects.filter(page=page, metadata__classification="internal").exists()
 
 

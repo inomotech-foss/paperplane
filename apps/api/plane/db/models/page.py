@@ -63,6 +63,11 @@ class Page(ChangeTrackerMixin, BaseModel):
     # Document control fields (owner, classification), see plane.utils.page_metadata.
     # Part of the content: versions copy them and a change needs a new approval.
     metadata = models.JSONField(default=dict, blank=True)
+    # Raised whenever the body is replaced outside the collaborative editor (API, data
+    # upgrades, imports). The editor's Yjs state only merges with state of the same
+    # generation: the live server and the browsers drop what they hold of an older one,
+    # and a save of an older one is refused, so a replaced body cannot be written back.
+    description_generation = models.PositiveIntegerField(default=0)
 
     class Meta:
         verbose_name = "Page"

@@ -11,7 +11,13 @@ import { useRouter } from "next/navigation";
 import type { CollaborationState } from "@plane/editor";
 import { COMMENT_MARK_DATA_ATTRIBUTE, EDITOR_COMMENT_CREATE_EVENT } from "@plane/editor";
 import { useTranslation } from "@plane/i18n";
-import type { TDocumentPayload, TPage, TPageVersion, TWebhookConnectionQueryParams } from "@plane/types";
+import type {
+  TDocumentPayload,
+  TPage,
+  TPageVersion,
+  TStoredPageDescription,
+  TWebhookConnectionQueryParams,
+} from "@plane/types";
 // hooks
 import { usePageEditorRef } from "@/hooks/use-page-editor-ref";
 import { usePageFallback } from "@/hooks/use-page-fallback";
@@ -44,7 +50,7 @@ import { PageEditorToolbarRoot } from "./toolbar/root";
 export type TPageRootHandlers = {
   create: (payload: Partial<TPage>) => Promise<Partial<TPage> | undefined>;
   fetchAllVersions: (pageId: string) => Promise<TPageVersion[] | undefined>;
-  fetchDescriptionBinary: () => Promise<ArrayBuffer>;
+  fetchDescriptionBinary: () => Promise<TStoredPageDescription>;
   fetchVersionDetails: (pageId: string, versionId: string) => Promise<TPageVersion | undefined>;
   updateDescription: (document: TDocumentPayload) => Promise<void>;
 } & TEditorBodyHandlers;
