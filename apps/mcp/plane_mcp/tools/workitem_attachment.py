@@ -2,7 +2,7 @@
 
 `read` returns an image or text inline for the model; `download_url` returns a
 link to the file in Paperplane for everything else. Opening it needs a login.
-The return union must stay intact -- the image channel is lost if this ever
+The return union must stay intact. The image channel is lost if it ever
 collapses to a string.
 """
 

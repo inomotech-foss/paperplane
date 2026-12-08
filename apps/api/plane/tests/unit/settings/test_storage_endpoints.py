@@ -5,6 +5,7 @@ import os
 from unittest.mock import patch
 
 import pytest
+from botocore.exceptions import ClientError
 from django.test import RequestFactory
 
 from plane.settings.storage import S3Storage
@@ -86,3 +87,17 @@ class TestS3StorageEndpoints:
 
         assert config.connect_timeout == 5
         assert config.retries["total_max_attempts"] == 2
+
+    @patch.dict(os.environ, MINIO_ENV, clear=True)
+    def test_get_object_returns_none_for_a_missing_key(self):
+        storage = S3Storage()
+        missing = ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
+        with patch.object(storage.ops_client, "get_object", side_effect=missing):
+            assert storage.get_object("a.png") is None
+
+    @patch.dict(os.environ, MINIO_ENV, clear=True)
+    def test_get_object_raises_other_storage_errors(self):
+        storage = S3Storage()
+        denied = ClientError({"Error": {"Code": "AccessDenied"}}, "GetObject")
+        with patch.object(storage.ops_client, "get_object", side_effect=denied), pytest.raises(ClientError):
+            storage.get_object("a.png")

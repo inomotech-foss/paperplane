@@ -9,7 +9,7 @@ import re
 
 # Django imports
 from django.core.serializers.json import DjangoJSONEncoder
-from django.http import HttpResponseRedirect, StreamingHttpResponse
+from django.http import HttpResponseRedirect
 from django.db import IntegrityError, transaction
 from django.db.models import (
     Case,
@@ -168,6 +168,7 @@ from plane.utils.openapi import (
     WORKSPACE_NOT_FOUND_RESPONSE,
 )
 from plane.bgtasks.work_item_link_task import crawl_work_item_link_title
+from plane.utils.stored_file import stored_file_response
 
 MAX_ATTACHMENT_CONTENT_SIZE = 10 * 1024 * 1024
 
@@ -2539,23 +2540,7 @@ class IssueAttachmentContentAPIEndpoint(BaseAPIView):
         asset = downloadable_attachment(request.user.id, slug, project_id, issue_id, pk)
         if isinstance(asset, Response):
             return asset
-        if (asset.size or 0) > MAX_ATTACHMENT_CONTENT_SIZE:
-            return Response(
-                {"error": "The asset is too large to read inline.", "status": False},
-                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            )
-
-        stored = S3Storage(request=request).get_object(asset.asset.name)
-        if stored is None:
-            return Response({"error": "Attachment not found."}, status=status.HTTP_404_NOT_FOUND)
-
-        response = StreamingHttpResponse(
-            stored["Body"].iter_chunks(),
-            content_type=asset.attributes.get("type") or "application/octet-stream",
-        )
-        response["Content-Disposition"] = "attachment"
-        response["X-Content-Type-Options"] = "nosniff"
-        return response
+        return stored_file_response(S3Storage(request=request), asset, MAX_ATTACHMENT_CONTENT_SIZE)
 
 
 class IssueSearchEndpoint(BaseAPIView):

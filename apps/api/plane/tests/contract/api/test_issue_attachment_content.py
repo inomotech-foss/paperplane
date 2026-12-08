@@ -21,6 +21,9 @@ class FakeBody:
     def iter_chunks(self):
         yield self.payload
 
+    def close(self):
+        pass
+
 
 def make_issue(workspace, project, user, name):
     state = State.objects.filter(project=project, default=True).first() or State.objects.create(
@@ -79,6 +82,36 @@ class TestWorkItemAttachmentContent:
         assert response["X-Content-Type-Options"] == "nosniff"
         storage.return_value.get_object.assert_called_once_with("notes.md")
         storage.return_value.generate_presigned_url.assert_not_called()
+
+    @pytest.mark.django_db
+    def test_sets_content_length_from_storage(self, api_key_client, workspace, issue, attachment):
+        with mock.patch(S3_STORAGE_PATH) as storage:
+            storage.return_value.get_object.return_value = {"Body": FakeBody(b"hello"), "ContentLength": 5}
+            response = api_key_client.get(content_url(workspace, issue, attachment))
+
+        assert response["Content-Length"] == "5"
+
+    @pytest.mark.django_db
+    def test_stored_size_over_the_limit_is_413(self, api_key_client, workspace, issue, attachment):
+        with mock.patch(S3_STORAGE_PATH) as storage:
+            storage.return_value.get_object.return_value = {
+                "Body": FakeBody(b""),
+                "ContentLength": MAX_ATTACHMENT_CONTENT_SIZE + 1,
+            }
+            response = api_key_client.get(content_url(workspace, issue, attachment))
+
+        assert response.status_code == status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
+
+    @pytest.mark.django_db
+    def test_malformed_content_type_falls_back_to_octet_stream(self, api_key_client, workspace, issue, attachment):
+        attachment.attributes["type"] = "text/plain\r\nX-Injected: 1"
+        attachment.save()
+        with mock.patch(S3_STORAGE_PATH) as storage:
+            storage.return_value.get_object.return_value = {"Body": FakeBody(b"hello")}
+            response = api_key_client.get(content_url(workspace, issue, attachment))
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response["Content-Type"] == "application/octet-stream"
 
     @pytest.mark.django_db
     def test_too_large_is_413(self, api_key_client, workspace, issue, attachment):
