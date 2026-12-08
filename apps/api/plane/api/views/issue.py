@@ -9,7 +9,7 @@ import re
 
 # Django imports
 from django.core.serializers.json import DjangoJSONEncoder
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseRedirect, StreamingHttpResponse
 from django.db import IntegrityError, transaction
 from django.db.models import (
     Case,
@@ -34,6 +34,7 @@ from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
 # drf-spectacular imports
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     extend_schema,
     OpenApiResponse,
@@ -167,6 +168,8 @@ from plane.utils.openapi import (
     WORKSPACE_NOT_FOUND_RESPONSE,
 )
 from plane.bgtasks.work_item_link_task import crawl_work_item_link_title
+
+MAX_ATTACHMENT_CONTENT_SIZE = 10 * 1024 * 1024
 
 
 def user_has_issue_permission(user_id, project_id, issue=None, allowed_roles=None, allow_creator=True):
@@ -2275,6 +2278,39 @@ class IssueAttachmentListCreateAPIEndpoint(BaseAPIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
+def downloadable_attachment(user_id, slug, project_id, issue_id, pk):
+    """Return the uploaded attachment the user may download, or an error response."""
+    if not user_has_issue_permission(
+        user_id,
+        project_id=project_id,
+        issue=None,
+        allowed_roles=None,
+        allow_creator=False,
+    ):
+        return Response(
+            {"error": "You are not allowed to download this attachment"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    issue = Issue.objects.get(pk=issue_id, workspace__slug=slug, project_id=project_id)
+    if guest_cannot_view_issue(user_id, issue, slug):
+        raise Issue.DoesNotExist()
+
+    asset = FileAsset.objects.get(
+        id=pk,
+        workspace__slug=slug,
+        project_id=project_id,
+        issue_id=issue_id,
+        entity_type=FileAsset.EntityTypeContext.ISSUE_ATTACHMENT,
+    )
+    if not asset.is_uploaded:
+        return Response(
+            {"error": "The asset is not uploaded.", "status": False},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    return asset
+
+
 class IssueAttachmentDetailAPIEndpoint(BaseAPIView):
     """Issue Attachment Detail Endpoint"""
 
@@ -2386,38 +2422,9 @@ class IssueAttachmentDetailAPIEndpoint(BaseAPIView):
 
         Retrieve details of a specific attachment.
         """
-        # if the user is part of the project then allow the download
-        if not user_has_issue_permission(
-            request.user.id,
-            project_id=project_id,
-            issue=None,
-            allowed_roles=None,
-            allow_creator=False,
-        ):
-            return Response(
-                {"error": "You are not allowed to download this attachment"},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        issue = Issue.objects.get(pk=issue_id, workspace__slug=slug, project_id=project_id)
-        if guest_cannot_view_issue(request.user.id, issue, slug):
-            raise Issue.DoesNotExist()
-
-        # Get the asset
-        asset = FileAsset.objects.get(
-            id=pk,
-            workspace__slug=slug,
-            project_id=project_id,
-            issue_id=issue_id,
-            entity_type=FileAsset.EntityTypeContext.ISSUE_ATTACHMENT,
-        )
-
-        # Check if the asset is uploaded
-        if not asset.is_uploaded:
-            return Response(
-                {"error": "The asset is not uploaded.", "status": False},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        asset = downloadable_attachment(request.user.id, slug, project_id, issue_id, pk)
+        if isinstance(asset, Response):
+            return asset
 
         storage = S3Storage(request=request)
         presigned_url = storage.generate_presigned_url(
@@ -2506,6 +2513,49 @@ class IssueAttachmentDetailAPIEndpoint(BaseAPIView):
             get_asset_object_metadata.delay(str(issue_attachment.id))
         issue_attachment.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class IssueAttachmentContentAPIEndpoint(BaseAPIView):
+    """Work item attachment bytes, read from storage by the API"""
+
+    use_read_replica = True
+
+    @issue_attachment_docs(
+        operation_id="retrieve_work_item_attachment_content",
+        description="Return the attachment file itself, with its stored content type. "
+        f"Files larger than {MAX_ATTACHMENT_CONTENT_SIZE // 1024 // 1024} MB are rejected.",
+        parameters=[
+            ATTACHMENT_ID_PARAMETER,
+        ],
+        responses={
+            (200, "*/*"): OpenApiResponse(OpenApiTypes.BINARY, description="The file, with its stored content type"),
+            400: OpenApiResponse(description="Asset not uploaded"),
+            403: FORBIDDEN_RESPONSE,
+            404: ATTACHMENT_NOT_FOUND_RESPONSE,
+            413: OpenApiResponse(description="Asset too large"),
+        },
+    )
+    def get(self, request, slug, project_id, issue_id, pk):
+        asset = downloadable_attachment(request.user.id, slug, project_id, issue_id, pk)
+        if isinstance(asset, Response):
+            return asset
+        if (asset.size or 0) > MAX_ATTACHMENT_CONTENT_SIZE:
+            return Response(
+                {"error": "The asset is too large to read inline.", "status": False},
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
+
+        stored = S3Storage(request=request).get_object(asset.asset.name)
+        if stored is None:
+            return Response({"error": "Attachment not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        response = StreamingHttpResponse(
+            stored["Body"].iter_chunks(),
+            content_type=asset.attributes.get("type") or "application/octet-stream",
+        )
+        response["Content-Disposition"] = "attachment"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
 
 class IssueSearchEndpoint(BaseAPIView):

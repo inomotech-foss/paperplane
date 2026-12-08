@@ -1,8 +1,9 @@
 """Files attached to a work item.
 
 `read` returns an image or text inline for the model; `download_url` returns a
-presigned link for everything else. The return union must stay intact -- the
-image channel is lost if this ever collapses to a string.
+link to the file in Paperplane for everything else. Opening it needs a login.
+The return union must stay intact -- the image channel is lost if this ever
+collapses to a string.
 """
 
 from __future__ import annotations
@@ -76,16 +77,33 @@ def _find(client, workspace_slug: str, project_id: str, workitem_id: str, attach
     return attachment
 
 
-def _download_url(client, workspace_slug: str, project_id: str, workitem_id: str, attachment_id: str) -> str:
+def _download_url(workspace_slug: str, project_id: str, workitem_id: str, attachment_id: str) -> str:
+    base = os.getenv("PLANE_BASE_URL", "https://api.plane.so").rstrip("/")
+    return (
+        f"{base}/api/assets/v2/workspaces/{workspace_slug}/projects/{project_id}"
+        f"/issues/{workitem_id}/attachments/{attachment_id}/"
+    )
+
+
+def _content(client, workspace_slug: str, project_id: str, workitem_id: str, attachment_id: str, limit: int) -> bytes:
+    """Fetch the file through the API. Returns at most limit + 1 bytes."""
+    resource = client.work_items.attachments
+    url = resource._build_url(
+        f"{workspace_slug}/projects/{project_id}/work-items/{workitem_id}/attachments/{attachment_id}/content"
+    )
     try:
-        return client.work_items.attachments.get_download_url(
-            workspace_slug=workspace_slug,
-            project_id=project_id,
-            work_item_id=workitem_id,
-            attachment_id=attachment_id,
-        )
-    except HttpError as exc:
-        raise ValueError(f"Failed to get download URL: HTTP {exc.status_code} - {exc.response}") from exc
+        with resource.session.get(url, headers=resource._headers(), stream=True, timeout=HTTP_TIMEOUT) as response:
+            if response.status_code == 413:
+                raise ValueError("The attachment is too large to read. Use the download_url action instead.")
+            response.raise_for_status()
+            payload = b""
+            for chunk in response.iter_content(chunk_size=64 * 1024):
+                payload += chunk
+                if len(payload) > limit:
+                    break
+            return payload
+    except requests.RequestException as exc:
+        raise ValueError(f"Failed to fetch attachment content: {exc}") from exc
 
 
 def _read(client, workspace_slug: str, project_id: str, workitem_id: str, attachment_id: str):
@@ -105,20 +123,10 @@ def _read(client, workspace_slug: str, project_id: str, workitem_id: str, attach
             "For PDFs and Office documents use the download_url action."
         )
 
-    url = _download_url(client, workspace_slug, project_id, workitem_id, attachment_id)
-    try:
-        response = requests.get(url, timeout=HTTP_TIMEOUT)
-        response.raise_for_status()
-    except requests.RequestException as exc:
-        raise ValueError(f"Failed to fetch attachment content: {exc}") from exc
-
-    payload = response.content
     limit = IMAGE_READ_LIMIT if is_image else TEXT_READ_LIMIT
+    payload = _content(client, workspace_slug, project_id, workitem_id, attachment_id, limit)
     if len(payload) > limit:
-        raise ValueError(
-            f"{name!r} is {len(payload) / 1024 / 1024:.1f} MB, which exceeds the "
-            f"{limit // 1024 // 1024} MB limit. Use the download_url action instead."
-        )
+        raise ValueError(f"{name!r} exceeds the {limit // 1024 // 1024} MB limit. Use the download_url action instead.")
     if is_image:
         # FastMCP Image(format=X) sets the MIME type to "image/X", so strip the prefix.
         return Image(data=payload, format=content_type.removeprefix("image/"))
@@ -202,7 +210,7 @@ def register(mcp: FastMCP) -> None:
             attachment = _find(client, workspace_slug, project_id, workitem_id, attachment_id)
             attrs = attachment.attributes or {}
             return {
-                "download_url": _download_url(client, workspace_slug, project_id, workitem_id, attachment_id),
+                "download_url": _download_url(workspace_slug, project_id, workitem_id, attachment_id),
                 "attachment_id": attachment_id,
                 "name": attrs.get("name") or attachment_id,
             }
