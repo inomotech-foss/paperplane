@@ -32,6 +32,9 @@ class FakeBody:
     def iter_chunks(self):
         yield self.payload
 
+    def close(self):
+        pass
+
 
 def make_project(workspace, user, name, identifier):
     project = Project.objects.create(name=name, identifier=identifier, workspace=workspace, created_by=user)

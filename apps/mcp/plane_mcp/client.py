@@ -107,3 +107,12 @@ def get_plane_client_context() -> PlaneClientContext:
         client=client,
         workspace_slug=selected_workspace_slug() or workspace_slug,
     )
+
+
+def v1_request(client: PlaneClient, path: str) -> tuple[str, dict[str, str]]:
+    """URL and auth headers for a v1 endpoint the SDK does not wrap."""
+    config = client.config
+    url = f"{config.base_path}/{path.strip('/')}/"
+    if config.access_token:
+        return url, {"Authorization": f"Bearer {config.access_token}"}
+    return url, {"X-Api-Key": config.api_key or ""}

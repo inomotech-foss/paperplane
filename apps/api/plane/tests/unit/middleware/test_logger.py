@@ -18,7 +18,7 @@ from unittest.mock import Mock, patch
 import pytest
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
-from django.http import HttpResponse
+from django.http import HttpResponse, StreamingHttpResponse
 from django.test import RequestFactory
 
 from plane.middleware.logger import APITokenLogMiddleware
@@ -69,6 +69,17 @@ class TestAPITokenLogMiddleware:
         assert self.AUTHORIZATION not in log_data["headers"]
         assert self.COOKIE not in log_data["headers"]
         assert "[REDACTED]" in log_data["headers"]
+
+    def test_streamed_response_is_logged_without_a_body(self, middleware, request_factory):
+        request = request_factory.get("/api/v1/workspaces/", HTTP_X_API_KEY=self.API_KEY)
+        request.user = AnonymousUser()
+        response = StreamingHttpResponse(iter([b"file bytes"]))
+        with patch("plane.middleware.logger.process_logs") as process_logs:
+            middleware.process_request(request, response, request_body=b"")
+
+        log_data = process_logs.delay.call_args.kwargs["log_data"]
+        assert log_data["response_body"] is None
+        assert log_data["response_code"] == 200
 
     def test_no_log_without_a_credential(self, middleware, request_factory):
         request = request_factory.get("/api/v1/workspaces/")

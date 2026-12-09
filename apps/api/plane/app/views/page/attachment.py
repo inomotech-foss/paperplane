@@ -4,7 +4,7 @@
 import uuid
 
 from django.conf import settings
-from django.http import HttpResponseRedirect, StreamingHttpResponse
+from django.http import HttpResponseRedirect
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
@@ -19,6 +19,7 @@ from plane.bgtasks.storage_metadata_task import get_asset_object_metadata
 from plane.db.models import FileAsset, Workspace
 from plane.settings.storage import S3Storage
 from plane.utils.path_validator import sanitize_filename
+from plane.utils.stored_file import stored_file_response
 
 from ..base import BaseAPIView
 
@@ -171,24 +172,4 @@ class PageAttachmentContentEndpoint(BaseAPIView):
                 {"error": "The asset is not uploaded.", "status": False},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if (asset.size or 0) > MAX_PROXIED_SIZE:
-            return Response(
-                {"error": "The asset is too large to read inline.", "status": False},
-                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            )
-
-        stored = S3Storage(request=request).get_object(asset.asset.name)
-        if stored is None:
-            return Response({"error": "Attachment not found."}, status=status.HTTP_404_NOT_FOUND)
-
-        response = StreamingHttpResponse(
-            stored["Body"].iter_chunks(),
-            content_type=asset.attributes.get("type") or "application/octet-stream",
-        )
-        # This is the app's own origin, so an uploaded SVG or XML file must never
-        # be rendered as a document here. Neither header affects fetch(), which is
-        # the only thing meant to call this route; the filename is left off so no
-        # user-supplied text reaches a response header at all.
-        response["Content-Disposition"] = "attachment"
-        response["X-Content-Type-Options"] = "nosniff"
-        return response
+        return stored_file_response(S3Storage(request=request), asset, MAX_PROXIED_SIZE)

@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastmcp.utilities.types import Image
+from plane.config import Configuration
 
 from plane_mcp.tools import workitem_attachment as module
 
@@ -23,12 +24,28 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
 
 class _Response:
-    def __init__(self, content: bytes, headers: dict[str, str] | None = None) -> None:
+    def __init__(self, content: bytes, headers: dict[str, str] | None = None, status_code: int = 200) -> None:
         self.content = content
         self.headers = headers or {}
+        self.status_code = status_code
+
+    def __enter__(self) -> _Response:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
 
     def raise_for_status(self) -> None:
         return None
+
+    reason = "Bad Request"
+
+    def json(self) -> dict[str, str]:
+        return {"error": "The asset is not uploaded."}
+
+    def iter_content(self, chunk_size: int):
+        for start in range(0, len(self.content), chunk_size):
+            yield self.content[start : start + chunk_size]
 
 
 def _attachment(name: str, content_type: str):
@@ -38,13 +55,22 @@ def _attachment(name: str, content_type: str):
 @pytest.fixture
 def attachment_tool(registered, spy, monkeypatch):
     """The tool, with attachment metadata present and the network stubbed out."""
-    spy.returns["work_items.attachments.get_download_url"] = "https://files.example.com/a"
+    # The spy wraps attributes as namespaces. v1_request needs the real configuration values.
+    spy.__dict__["_cache"]["config"] = Configuration(base_path="http://api.internal", api_key="k")
     monkeypatch.setattr(module, "get_plane_client_context", lambda: (spy, "acme"))
+    fetched = []
+    monkeypatch.setenv("PLANE_BASE_URL", "https://plane.example.com/")
 
-    def stub(name: str, content_type: str, payload: bytes = PNG):
+    def stub(name: str, content_type: str, payload: bytes = PNG, status_code: int = 200):
         spy.returns["work_items.attachments.list"] = [_attachment(name, content_type)]
-        monkeypatch.setattr(module.requests, "get", lambda *a, **k: _Response(payload, {"Content-Type": content_type}))
 
+        def get(url, **kwargs):
+            fetched.append((url, kwargs["headers"]))
+            return _Response(payload, status_code=status_code)
+
+        monkeypatch.setattr(module.requests, "get", get)
+
+    stub.fetched = fetched
     return registered["workitem_attachment"].fn, spy, stub
 
 
@@ -67,6 +93,29 @@ def test_read_returns_text_for_a_text_file(attachment_tool):
     assert result == "# Notes\nbody"
 
 
+def test_read_fetches_the_bytes_through_the_api(attachment_tool):
+    tool, _, stub = attachment_tool
+    stub("notes.md", "text/markdown", b"body")
+
+    tool(action="read", project_id=PROJECT, workitem_id=WORK_ITEM, attachment_id=ATTACHMENT)
+
+    assert stub.fetched == [
+        (
+            f"http://api.internal/api/v1/workspaces/acme/projects/{PROJECT}/work-items/{WORK_ITEM}"
+            f"/attachments/{ATTACHMENT}/content/",
+            {"X-Api-Key": "k"},
+        )
+    ]
+
+
+def test_read_points_at_download_url_when_the_api_refuses_the_size(attachment_tool):
+    tool, _, stub = attachment_tool
+    stub("huge.png", "image/png", b"", status_code=413)
+
+    with pytest.raises(ValueError, match="download_url"):
+        tool(action="read", project_id=PROJECT, workitem_id=WORK_ITEM, attachment_id=ATTACHMENT)
+
+
 def test_read_refuses_an_unsupported_type_and_points_at_download_url(attachment_tool):
     tool, _, stub = attachment_tool
     stub("spec.pdf", "application/pdf")
@@ -83,6 +132,16 @@ def test_read_refuses_a_file_over_the_limit(attachment_tool):
         tool(action="read", project_id=PROJECT, workitem_id=WORK_ITEM, attachment_id=ATTACHMENT)
 
 
+def test_read_reports_the_api_error_without_the_internal_url(attachment_tool):
+    tool, _, stub = attachment_tool
+    stub("notes.md", "text/markdown", b"", status_code=400)
+
+    with pytest.raises(ValueError) as error:
+        tool(action="read", project_id=PROJECT, workitem_id=WORK_ITEM, attachment_id=ATTACHMENT)
+
+    assert str(error.value) == "Failed to fetch attachment content: HTTP 400 - The asset is not uploaded."
+
+
 def test_download_url_returns_the_link_and_the_name(attachment_tool):
     tool, _, stub = attachment_tool
     stub("spec.pdf", "application/pdf")
@@ -90,10 +149,22 @@ def test_download_url_returns_the_link_and_the_name(attachment_tool):
     result = tool(action="download_url", project_id=PROJECT, workitem_id=WORK_ITEM, attachment_id=ATTACHMENT)
 
     assert result == {
-        "download_url": "https://files.example.com/a",
+        "download_url": (
+            f"https://plane.example.com/api/assets/v2/workspaces/acme/projects/{PROJECT}"
+            f"/issues/{WORK_ITEM}/attachments/{ATTACHMENT}/"
+        ),
         "attachment_id": ATTACHMENT,
         "name": "spec.pdf",
     }
+
+
+def test_download_url_refuses_without_a_public_base_url(attachment_tool, monkeypatch):
+    tool, _, stub = attachment_tool
+    stub("spec.pdf", "application/pdf")
+    monkeypatch.delenv("PLANE_BASE_URL")
+
+    with pytest.raises(ValueError, match="PLANE_BASE_URL"):
+        tool(action="download_url", project_id=PROJECT, workitem_id=WORK_ITEM, attachment_id=ATTACHMENT)
 
 
 def test_upload_from_url_rejects_a_private_address(attachment_tool):

@@ -13166,6 +13166,75 @@ paths:
           description: Attachment not found
         '204':
           description: Work item attachment deleted successfully
+  /api/v1/workspaces/{slug}/projects/{project_id}/work-items/{issue_id}/attachments/{pk}/content/:
+    get:
+      operationId: retrieve_work_item_attachment_content
+      description: Return the attachment file itself, with its stored content type.
+        Files larger than 10 MB are rejected.
+      parameters:
+      - in: path
+        name: issue_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: pk
+        schema:
+          type: string
+          format: uuid
+        description: Attachment ID
+        required: true
+        examples:
+          ExampleAttachmentID:
+            value: 550e8400-e29b-41d4-a716-446655440000
+            summary: Example attachment ID
+            description: A typical attachment UUID
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        description: Project ID
+        required: true
+        examples:
+          ExampleProjectID:
+            value: 550e8400-e29b-41d4-a716-446655440000
+            summary: Example project ID
+            description: A typical project UUID
+      - in: path
+        name: slug
+        schema:
+          type: string
+        description: Workspace slug
+        required: true
+        examples:
+          ExampleWorkspace:
+            value: my-workspace
+            summary: Example workspace
+            description: A typical workspace slug
+      tags:
+      - Work Item Attachments
+      security:
+      - ApiKeyAuthentication: []
+      responses:
+        '401':
+          description: Authentication credentials were not provided or are invalid.
+        '403':
+          description: Permission denied. User lacks required permissions.
+        '404':
+          description: Attachment not found
+        '200':
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+          description: The file, with its stored content type
+        '400':
+          description: Asset not uploaded
+        '413':
+          description: Asset too large
   /api/v1/workspaces/{slug}/projects/{project_id}/work-items/{issue_id}/comments/:
     get:
       operationId: list_work_item_comments_2
