@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastmcp.utilities.types import Image
+from plane.config import Configuration
 
 from plane_mcp.tools import workitem_attachment as module
 
@@ -49,15 +50,22 @@ def _attachment(name: str, content_type: str):
 @pytest.fixture
 def attachment_tool(registered, spy, monkeypatch):
     """The tool, with attachment metadata present and the network stubbed out."""
-    spy.returns["work_items.attachments._build_url"] = "http://api.internal/content/"
-    spy.returns["work_items.attachments._headers"] = {"X-Api-Key": "k"}
+    # The spy wraps attributes as namespaces; v1_request needs the real configuration values.
+    spy.__dict__["_cache"]["config"] = Configuration(base_path="http://api.internal", api_key="k")
     monkeypatch.setattr(module, "get_plane_client_context", lambda: (spy, "acme"))
+    fetched = []
     monkeypatch.setenv("PLANE_BASE_URL", "https://plane.example.com/")
 
     def stub(name: str, content_type: str, payload: bytes = PNG, status_code: int = 200):
         spy.returns["work_items.attachments.list"] = [_attachment(name, content_type)]
-        spy.returns["work_items.attachments.session.get"] = _Response(payload, status_code=status_code)
 
+        def get(url, **kwargs):
+            fetched.append((url, kwargs["headers"]))
+            return _Response(payload, status_code=status_code)
+
+        monkeypatch.setattr(module.requests, "get", get)
+
+    stub.fetched = fetched
     return registered["workitem_attachment"].fn, spy, stub
 
 
@@ -81,16 +89,18 @@ def test_read_returns_text_for_a_text_file(attachment_tool):
 
 
 def test_read_fetches_the_bytes_through_the_api(attachment_tool):
-    tool, spy, stub = attachment_tool
+    tool, _, stub = attachment_tool
     stub("notes.md", "text/markdown", b"body")
 
     tool(action="read", project_id=PROJECT, workitem_id=WORK_ITEM, attachment_id=ATTACHMENT)
 
-    paths = {call.method: call.kwargs for call in spy.recorder.calls}
-    assert paths["work_items.attachments._build_url"]["endpoint"] == (
-        f"acme/projects/{PROJECT}/work-items/{WORK_ITEM}/attachments/{ATTACHMENT}/content"
-    )
-    assert paths["work_items.attachments.session.get"]["url"] == "http://api.internal/content/"
+    assert stub.fetched == [
+        (
+            f"http://api.internal/api/v1/workspaces/acme/projects/{PROJECT}/work-items/{WORK_ITEM}"
+            f"/attachments/{ATTACHMENT}/content/",
+            {"X-Api-Key": "k"},
+        )
+    ]
 
 
 def test_read_points_at_download_url_when_the_api_refuses_the_size(attachment_tool):

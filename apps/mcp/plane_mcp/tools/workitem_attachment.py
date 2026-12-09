@@ -28,7 +28,7 @@ from plane_mcp.attachments import (
     assert_public_url,
     attachment_to_dict,
 )
-from plane_mcp.client import get_plane_client_context
+from plane_mcp.client import get_plane_client_context, v1_request
 from plane_mcp.toolkit import Action, build_annotations, build_description, missing, needs
 
 NAME = "workitem_attachment"
@@ -87,12 +87,12 @@ def _download_url(workspace_slug: str, project_id: str, workitem_id: str, attach
 
 def _content(client, workspace_slug: str, project_id: str, workitem_id: str, attachment_id: str, limit: int) -> bytes:
     """Fetch the file through the API. Returns at most limit + 1 bytes."""
-    resource = client.work_items.attachments
-    url = resource._build_url(
-        f"{workspace_slug}/projects/{project_id}/work-items/{workitem_id}/attachments/{attachment_id}/content"
+    url, headers = v1_request(
+        client,
+        f"workspaces/{workspace_slug}/projects/{project_id}/work-items/{workitem_id}/attachments/{attachment_id}/content",
     )
     try:
-        with resource.session.get(url, headers=resource._headers(), stream=True, timeout=HTTP_TIMEOUT) as response:
+        with requests.get(url, headers=headers, stream=True, timeout=HTTP_TIMEOUT) as response:
             if response.status_code == 413:
                 raise ValueError("The attachment is too large to read. Use the download_url action instead.")
             response.raise_for_status()

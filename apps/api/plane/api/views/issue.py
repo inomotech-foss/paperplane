@@ -30,6 +30,7 @@ from django.conf import settings
 
 # Third party imports
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
@@ -2279,8 +2280,8 @@ class IssueAttachmentListCreateAPIEndpoint(BaseAPIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-def downloadable_attachment(user_id, slug, project_id, issue_id, pk):
-    """Return the uploaded attachment the user may download, or an error response."""
+def readable_attachment(user_id, slug, project_id, issue_id, pk):
+    """Return the work item attachment the user may read."""
     if not user_has_issue_permission(
         user_id,
         project_id=project_id,
@@ -2288,28 +2289,23 @@ def downloadable_attachment(user_id, slug, project_id, issue_id, pk):
         allowed_roles=None,
         allow_creator=False,
     ):
-        return Response(
-            {"error": "You are not allowed to download this attachment"},
-            status=status.HTTP_403_FORBIDDEN,
-        )
+        raise PermissionDenied({"error": "You are not allowed to download this attachment"})
 
     issue = Issue.objects.get(pk=issue_id, workspace__slug=slug, project_id=project_id)
     if guest_cannot_view_issue(user_id, issue, slug):
         raise Issue.DoesNotExist()
 
-    asset = FileAsset.objects.get(
+    return FileAsset.objects.get(
         id=pk,
         workspace__slug=slug,
         project_id=project_id,
         issue_id=issue_id,
         entity_type=FileAsset.EntityTypeContext.ISSUE_ATTACHMENT,
     )
-    if not asset.is_uploaded:
-        return Response(
-            {"error": "The asset is not uploaded.", "status": False},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-    return asset
+
+
+def not_uploaded():
+    return Response({"error": "The asset is not uploaded.", "status": False}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class IssueAttachmentDetailAPIEndpoint(BaseAPIView):
@@ -2423,9 +2419,9 @@ class IssueAttachmentDetailAPIEndpoint(BaseAPIView):
 
         Retrieve details of a specific attachment.
         """
-        asset = downloadable_attachment(request.user.id, slug, project_id, issue_id, pk)
-        if isinstance(asset, Response):
-            return asset
+        asset = readable_attachment(request.user.id, slug, project_id, issue_id, pk)
+        if not asset.is_uploaded:
+            return not_uploaded()
 
         storage = S3Storage(request=request)
         presigned_url = storage.generate_presigned_url(
@@ -2537,9 +2533,9 @@ class IssueAttachmentContentAPIEndpoint(BaseAPIView):
         },
     )
     def get(self, request, slug, project_id, issue_id, pk):
-        asset = downloadable_attachment(request.user.id, slug, project_id, issue_id, pk)
-        if isinstance(asset, Response):
-            return asset
+        asset = readable_attachment(request.user.id, slug, project_id, issue_id, pk)
+        if not asset.is_uploaded:
+            return not_uploaded()
         return stored_file_response(S3Storage(request=request), asset, MAX_ATTACHMENT_CONTENT_SIZE)
 
 

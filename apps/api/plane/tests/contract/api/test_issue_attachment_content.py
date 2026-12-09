@@ -128,6 +128,7 @@ class TestWorkItemAttachmentContent:
         response = api_key_client.get(content_url(workspace, issue, attachment))
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.data == {"error": "The asset is not uploaded.", "status": False}
 
     @pytest.mark.django_db
     def test_missing_object_is_404(self, api_key_client, workspace, issue, attachment):
@@ -153,3 +154,4 @@ class TestWorkItemAttachmentContent:
         response = api_client.get(content_url(workspace, issue, attachment))
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.data == {"error": "You are not allowed to download this attachment"}
