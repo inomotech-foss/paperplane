@@ -113,6 +113,8 @@ class TestWorkItemAttachmentContent:
             ("text/plain\n", "text/plain"),
             ("t\u00e9xt/plain", "application/octet-stream"),
             ("text/plain; charset=utf-8", "text/plain"),
+            ("text/plain/x", "application/octet-stream"),
+            ("/plain", "application/octet-stream"),
         ],
     )
     def test_content_type_is_reduced_to_a_plain_media_type(

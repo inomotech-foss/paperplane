@@ -1,14 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-import re
+import string
 
 from django.http import StreamingHttpResponse
 from rest_framework import status
 from rest_framework.response import Response
 
-# The stored type comes from the uploading client, so it must not reach a header unchecked.
-MEDIA_TYPE = re.compile(r"[\w.+-]+/[\w.+-]+", re.ASCII)
+TOKEN_CHARS = frozenset(string.ascii_letters + string.digits + "._+-")
 
 
 def stored_file_response(storage, asset, max_size):
@@ -25,10 +24,7 @@ def stored_file_response(storage, asset, max_size):
         stored["Body"].close()
         return _too_large()
 
-    content_type = asset.attributes.get("type")
-    content_type = content_type.split(";")[0].strip() if isinstance(content_type, str) else ""
-    if not MEDIA_TYPE.fullmatch(content_type):
-        content_type = "application/octet-stream"
+    content_type = _media_type(asset.attributes.get("type"))
 
     response = StreamingHttpResponse(_chunks(stored["Body"]), content_type=content_type)
     if length:
@@ -37,6 +33,15 @@ def stored_file_response(storage, asset, max_size):
     response["Content-Disposition"] = "attachment"
     response["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+def _media_type(value):
+    """The bare type/subtype of a client-supplied content type, or octet-stream."""
+    media_type = value.split(";")[0].strip() if isinstance(value, str) else ""
+    kind, slash, subtype = media_type.partition("/")
+    if slash and kind and subtype and set(kind) <= TOKEN_CHARS and set(subtype) <= TOKEN_CHARS:
+        return media_type
+    return "application/octet-stream"
 
 
 def _chunks(body):
