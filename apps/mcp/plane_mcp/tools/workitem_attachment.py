@@ -97,7 +97,10 @@ def _content(client, workspace_slug: str, project_id: str, workitem_id: str, att
         with requests.get(url, headers=headers, stream=True, timeout=HTTP_TIMEOUT) as response:
             if response.status_code == 413:
                 raise ValueError("The attachment is too large to read. Use the download_url action instead.")
-            response.raise_for_status()
+            if response.status_code >= 400:
+                raise ValueError(
+                    f"Failed to fetch attachment content: HTTP {response.status_code} - {_error(response)}"
+                )
             payload = b""
             for chunk in response.iter_content(chunk_size=64 * 1024):
                 payload += chunk
@@ -105,7 +108,15 @@ def _content(client, workspace_slug: str, project_id: str, workitem_id: str, att
                     break
             return payload
     except requests.RequestException as exc:
-        raise ValueError(f"Failed to fetch attachment content: {exc}") from exc
+        # The message names the internal API host, which the caller must not see.
+        raise ValueError(f"Failed to fetch attachment content: {type(exc).__name__}") from exc
+
+
+def _error(response) -> str:
+    try:
+        return str(response.json().get("error") or response.reason)
+    except ValueError:
+        return str(response.reason)
 
 
 def _read(client, workspace_slug: str, project_id: str, workitem_id: str, attachment_id: str):

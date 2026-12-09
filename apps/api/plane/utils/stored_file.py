@@ -30,13 +30,21 @@ def stored_file_response(storage, asset, max_size):
     if not MEDIA_TYPE.fullmatch(content_type):
         content_type = "application/octet-stream"
 
-    response = StreamingHttpResponse(stored["Body"].iter_chunks(), content_type=content_type)
+    response = StreamingHttpResponse(_chunks(stored["Body"]), content_type=content_type)
     if length:
         response["Content-Length"] = str(length)
     # Served from the app's own origin, so an uploaded SVG or HTML file must never render as a document.
     response["Content-Disposition"] = "attachment"
     response["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+def _chunks(body):
+    """Yield the body and release its connection even when the client disconnects early."""
+    try:
+        yield from body.iter_chunks()
+    finally:
+        body.close()
 
 
 def _too_large():

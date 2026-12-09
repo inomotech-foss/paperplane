@@ -21,8 +21,10 @@ class FakeBody:
     def iter_chunks(self):
         yield self.payload
 
+    closed = False
+
     def close(self):
-        pass
+        self.closed = True
 
 
 def make_issue(workspace, project, user, name):
@@ -77,6 +79,7 @@ class TestWorkItemAttachmentContent:
 
         assert response.status_code == status.HTTP_200_OK
         assert b"".join(response.streaming_content) == b"hello"
+        assert storage.return_value.get_object.return_value["Body"].closed
         assert response["Content-Type"] == "text/markdown"
         assert response["Content-Disposition"] == "attachment"
         assert response["X-Content-Type-Options"] == "nosniff"

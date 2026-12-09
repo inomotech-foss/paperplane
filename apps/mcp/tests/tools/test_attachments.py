@@ -38,6 +38,11 @@ class _Response:
     def raise_for_status(self) -> None:
         return None
 
+    reason = "Bad Request"
+
+    def json(self) -> dict[str, str]:
+        return {"error": "The asset is not uploaded."}
+
     def iter_content(self, chunk_size: int):
         for start in range(0, len(self.content), chunk_size):
             yield self.content[start : start + chunk_size]
@@ -125,6 +130,16 @@ def test_read_refuses_a_file_over_the_limit(attachment_tool):
 
     with pytest.raises(ValueError, match="exceeds"):
         tool(action="read", project_id=PROJECT, workitem_id=WORK_ITEM, attachment_id=ATTACHMENT)
+
+
+def test_read_reports_the_api_error_without_the_internal_url(attachment_tool):
+    tool, _, stub = attachment_tool
+    stub("notes.md", "text/markdown", b"", status_code=400)
+
+    with pytest.raises(ValueError) as error:
+        tool(action="read", project_id=PROJECT, workitem_id=WORK_ITEM, attachment_id=ATTACHMENT)
+
+    assert str(error.value) == "Failed to fetch attachment content: HTTP 400 - The asset is not uploaded."
 
 
 def test_download_url_returns_the_link_and_the_name(attachment_tool):
