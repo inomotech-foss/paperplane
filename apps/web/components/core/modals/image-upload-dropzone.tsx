@@ -21,11 +21,12 @@ type Props = Pick<DropzoneState, "getRootProps" | "getInputProps" | "isDragActiv
   title: string;
   image: File | null;
   value: string | null;
+  maxFileSize: number;
 };
 
 /** Dialog header and dropzone body shared by the user and workspace image upload modals. */
 export function ImageUploadDropzone(props: Props) {
-  const { getRootProps, getInputProps, isDragActive, fileRejections, title, image, value } = props;
+  const { getRootProps, getInputProps, isDragActive, fileRejections, title, image, value, maxFileSize } = props;
 
   return (
     <DialogMain>
@@ -75,7 +76,7 @@ export function ImageUploadDropzone(props: Props) {
             {fileRejections.length > 0 && (
               <p className="text-13 text-danger-primary">
                 {fileRejections[0].errors[0].code === "file-too-large"
-                  ? "The image size cannot exceed 5 MB."
+                  ? `The image size cannot exceed ${maxFileSize / 1024 / 1024} MB.`
                   : "Please upload a file in a valid format."}
               </p>
             )}

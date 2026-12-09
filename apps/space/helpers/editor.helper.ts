@@ -5,7 +5,6 @@
  */
 
 // plane imports
-import { MAX_FILE_SIZE } from "@plane/constants";
 import type { TFileHandler } from "@plane/editor";
 import { getFileURL } from "@plane/utils";
 // services
@@ -24,6 +23,7 @@ export const getEditorAssetSrc = (anchor: string, assetId: string): string | und
 
 type TArgs = {
   anchor: string;
+  maxFileSize: number;
   uploadFile: TFileHandler["upload"];
   workspaceId: string;
 };
@@ -33,7 +33,7 @@ type TArgs = {
  * @param {TArgs} args
  */
 export const getEditorFileHandlers = (args: TArgs): TFileHandler => {
-  const { anchor, uploadFile, workspaceId } = args;
+  const { anchor, maxFileSize, uploadFile, workspaceId } = args;
 
   const getAssetSrc = async (path: string) => {
     if (!path) return "";
@@ -70,7 +70,7 @@ export const getEditorFileHandlers = (args: TArgs): TFileHandler => {
       // Return the same assetId as a fallback
       assetId,
     validation: {
-      maxFileSize: MAX_FILE_SIZE,
+      maxFileSize,
     },
   };
 };

@@ -148,7 +148,7 @@ class InstanceEndpoint(BaseAPIView):
         data["has_llm_configured"] = is_llm_configured()
 
         # File size settings
-        data["file_size_limit"] = float(os.environ.get("FILE_SIZE_LIMIT", 5242880))
+        data["file_size_limit"] = settings.FILE_SIZE_LIMIT
 
         # is smtp configured
         data["is_smtp_configured"] = is_email_configured()

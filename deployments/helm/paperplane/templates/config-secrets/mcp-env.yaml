@@ -32,6 +32,7 @@ data:
   PLANE_INTERNAL_BASE_URL: "http://{{ .Release.Name }}-api.{{ .Release.Namespace }}.svc.cluster.local:8000"
   PLANE_OAUTH_PROVIDER_BASE_URL: {{ include "plane.mcp.publicUrl" $ | quote }}
   MCP_PATH_PREFIX: "/mcp"
+  FILE_SIZE_LIMIT: {{ .Values.env.doc_upload_size_limit | default 5242880 | quote }}
   LOG_USER_INFO: {{ .Values.mcp.logUserInfo | default false | quote }}
   {{- with .Values.mcp.allowedRedirectUris }}
   PLANE_OAUTH_ALLOWED_REDIRECT_URIS: {{ join "," . | quote }}

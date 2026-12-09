@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 import { useDropzone } from "react-dropzone";
 // plane imports
-import { ACCEPTED_AVATAR_IMAGE_MIME_TYPES_FOR_REACT_DROPZONE, MAX_FILE_SIZE } from "@plane/constants";
+import { ACCEPTED_AVATAR_IMAGE_MIME_TYPES_FOR_REACT_DROPZONE } from "@plane/constants";
 import { Dialog, DialogContent } from "@makeplane/propel/components/dialog";
 import { setToast } from "@plane/blocks/toast";
 import { EFileAssetType } from "@plane/types";
@@ -17,6 +17,7 @@ import { getAssetIdFromUrl, checkURLValidity } from "@plane/utils";
 // hooks
 import { useWorkspace } from "@/hooks/store/use-workspace";
 // services
+import { useFileSize } from "@/hooks/use-file-size";
 import { FileService, getUploadedAssetUrl } from "@/services/file.service";
 import { ImageUploadActions, ImageUploadDropzone } from "./image-upload-dropzone";
 import { getApiErrorMessage } from "@/helpers/error.helper";
@@ -43,12 +44,14 @@ export const WorkspaceImageUploadModal = observer(function WorkspaceImageUploadM
   // store hooks
   const { currentWorkspace, updateWorkspaceLogo } = useWorkspace();
 
+  const { maxFileSize } = useFileSize();
+
   const onDrop = (acceptedFiles: File[]) => setImage(acceptedFiles[0]);
 
   const { getRootProps, getInputProps, isDragActive, fileRejections } = useDropzone({
     onDrop,
     accept: ACCEPTED_AVATAR_IMAGE_MIME_TYPES_FOR_REACT_DROPZONE,
-    maxSize: MAX_FILE_SIZE,
+    maxSize: maxFileSize,
     multiple: false,
   });
 
@@ -121,6 +124,7 @@ export const WorkspaceImageUploadModal = observer(function WorkspaceImageUploadM
           getInputProps={getInputProps}
           isDragActive={isDragActive}
           fileRejections={fileRejections}
+          maxFileSize={maxFileSize}
           image={image}
           value={value}
         />
