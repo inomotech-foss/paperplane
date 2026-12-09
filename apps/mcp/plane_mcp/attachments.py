@@ -5,6 +5,7 @@ normaliser. Kept out of either surface package so neither depends on the other.
 """
 
 import ipaddress
+import os
 import socket
 from typing import Any
 from urllib.parse import urlparse
@@ -12,7 +13,7 @@ from urllib.parse import urlparse
 # ── Limits ────────────────────────────────────────────────────────────────────
 IMAGE_READ_LIMIT = 5 * 1024 * 1024  # 5 MB
 TEXT_READ_LIMIT = 1 * 1024 * 1024  # 1 MB
-UPLOAD_SIZE_LIMIT = 5 * 1024 * 1024  # 5 MB
+UPLOAD_SIZE_LIMIT = int(os.getenv("FILE_SIZE_LIMIT", str(5 * 1024 * 1024)))
 
 # Connect timeout / read timeout tuple used for all outbound HTTP calls.
 HTTP_TIMEOUT = (10, 60)

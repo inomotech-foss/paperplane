@@ -13,7 +13,7 @@ import useSWR from "swr";
 import { Input, InputGroup } from "@makeplane/propel/components/input";
 import { Popover, PopoverBody, PopoverContent, PopoverTrigger } from "@makeplane/propel/components/popover";
 import { Tab, Tabs, TabsList, TabsPanel } from "@makeplane/propel/components/tabs";
-import { ACCEPTED_COVER_IMAGE_MIME_TYPES_FOR_REACT_DROPZONE, MAX_FILE_SIZE } from "@plane/constants";
+import { ACCEPTED_COVER_IMAGE_MIME_TYPES_FOR_REACT_DROPZONE } from "@plane/constants";
 import { Button } from "@makeplane/propel/components/button";
 import { Button as ButtonElement } from "@makeplane/propel/elements/button";
 import { setToast } from "@plane/blocks/toast";
@@ -23,6 +23,7 @@ import { Loader } from "@plane/blocks/skeleton";
 import { STATIC_COVER_IMAGES, getCoverImageDisplayURL } from "@/helpers/cover-image.helper";
 // hooks
 import { useInstance } from "@/hooks/store/use-instance";
+import { useFileSize } from "@/hooks/use-file-size";
 // services
 import type { UnSplashImage } from "@/services/file.service";
 import { FileService, getUploadedAssetUrl } from "@/services/file.service";
@@ -100,6 +101,7 @@ export const ImagePickerPopover = observer(function ImagePickerPopover(props: Pr
   );
 
   const imagePickerRef = useRef<HTMLDivElement>(null);
+  const { maxFileSize } = useFileSize();
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     setImage(acceptedFiles[0]);
@@ -108,7 +110,7 @@ export const ImagePickerPopover = observer(function ImagePickerPopover(props: Pr
   const { getRootProps, getInputProps, isDragActive, fileRejections } = useDropzone({
     onDrop,
     accept: ACCEPTED_COVER_IMAGE_MIME_TYPES_FOR_REACT_DROPZONE,
-    maxSize: MAX_FILE_SIZE,
+    maxSize: maxFileSize,
   });
 
   const handleStaticImageSelect = (imageUrl: string) => {
@@ -345,7 +347,7 @@ export const ImagePickerPopover = observer(function ImagePickerPopover(props: Pr
                           {fileRejections.length > 0 && (
                             <p className="text-13 text-danger-primary">
                               {fileRejections[0].errors[0].code === "file-too-large"
-                                ? "The image size cannot exceed 5 MB."
+                                ? `The image size cannot exceed ${maxFileSize / 1024 / 1024} MB.`
                                 : "Please upload a file in a valid format."}
                             </p>
                           )}

@@ -13,6 +13,7 @@ import type { MakeOptional } from "@plane/types";
 import { getEditorFileHandlers } from "@/helpers/editor.helper";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
+import { useFileSize } from "@/hooks/use-file-size";
 import { useParseEditorContent } from "@/hooks/use-parse-editor-content";
 // plane web imports
 import { useEditorFlagging } from "@/hooks/use-editor-flagging";
@@ -55,6 +56,7 @@ export const RichTextEditor = forwardRef(function RichTextEditor(
   });
   // editor flaggings
   const { richText: richTextEditorExtensions } = useEditorFlagging(anchor);
+  const { maxFileSize } = useFileSize();
 
   return (
     <RichTextEditorWithRef
@@ -69,6 +71,7 @@ export const RichTextEditor = forwardRef(function RichTextEditor(
       editable={editable}
       fileHandler={getEditorFileHandlers({
         anchor,
+        maxFileSize,
         uploadFile: editable ? props.uploadFile : async () => "",
         workspaceId,
       })}
