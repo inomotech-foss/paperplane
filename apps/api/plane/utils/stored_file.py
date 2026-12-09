@@ -8,7 +8,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 # The stored type comes from the uploading client, so it must not reach a header unchecked.
-CONTENT_TYPE = re.compile(r"^[\w.+-]+/[\w.+-]+$")
+MEDIA_TYPE = re.compile(r"[\w.+-]+/[\w.+-]+", re.ASCII)
 
 
 def stored_file_response(storage, asset, max_size):
@@ -26,7 +26,8 @@ def stored_file_response(storage, asset, max_size):
         return _too_large()
 
     content_type = asset.attributes.get("type")
-    if not isinstance(content_type, str) or not CONTENT_TYPE.match(content_type):
+    content_type = content_type.split(";")[0].strip() if isinstance(content_type, str) else ""
+    if not MEDIA_TYPE.fullmatch(content_type):
         content_type = "application/octet-stream"
 
     response = StreamingHttpResponse(stored["Body"].iter_chunks(), content_type=content_type)

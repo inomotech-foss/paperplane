@@ -50,7 +50,7 @@ def _attachment(name: str, content_type: str):
 @pytest.fixture
 def attachment_tool(registered, spy, monkeypatch):
     """The tool, with attachment metadata present and the network stubbed out."""
-    # The spy wraps attributes as namespaces; v1_request needs the real configuration values.
+    # The spy wraps attributes as namespaces. v1_request needs the real configuration values.
     spy.__dict__["_cache"]["config"] = Configuration(base_path="http://api.internal", api_key="k")
     monkeypatch.setattr(module, "get_plane_client_context", lambda: (spy, "acme"))
     fetched = []
@@ -141,6 +141,15 @@ def test_download_url_returns_the_link_and_the_name(attachment_tool):
         "attachment_id": ATTACHMENT,
         "name": "spec.pdf",
     }
+
+
+def test_download_url_refuses_without_a_public_base_url(attachment_tool, monkeypatch):
+    tool, _, stub = attachment_tool
+    stub("spec.pdf", "application/pdf")
+    monkeypatch.delenv("PLANE_BASE_URL")
+
+    with pytest.raises(ValueError, match="PLANE_BASE_URL"):
+        tool(action="download_url", project_id=PROJECT, workitem_id=WORK_ITEM, attachment_id=ATTACHMENT)
 
 
 def test_upload_from_url_rejects_a_private_address(attachment_tool):

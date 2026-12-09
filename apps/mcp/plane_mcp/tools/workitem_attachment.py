@@ -78,7 +78,9 @@ def _find(client, workspace_slug: str, project_id: str, workitem_id: str, attach
 
 
 def _download_url(workspace_slug: str, project_id: str, workitem_id: str, attachment_id: str) -> str:
-    base = os.getenv("PLANE_BASE_URL", "https://api.plane.so").rstrip("/")
+    base = os.getenv("PLANE_BASE_URL", "").rstrip("/")
+    if not base:
+        raise ValueError("download_url needs PLANE_BASE_URL, the public URL of this Paperplane instance.")
     return (
         f"{base}/api/assets/v2/workspaces/{workspace_slug}/projects/{project_id}"
         f"/issues/{workitem_id}/attachments/{attachment_id}/"

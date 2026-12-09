@@ -103,15 +103,26 @@ class TestWorkItemAttachmentContent:
         assert response.status_code == status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
 
     @pytest.mark.django_db
-    def test_malformed_content_type_falls_back_to_octet_stream(self, api_key_client, workspace, issue, attachment):
-        attachment.attributes["type"] = "text/plain\r\nX-Injected: 1"
+    @pytest.mark.parametrize(
+        ("stored", "served"),
+        [
+            ("text/plain\r\nX-Injected: 1", "application/octet-stream"),
+            ("text/plain\n", "text/plain"),
+            ("t\u00e9xt/plain", "application/octet-stream"),
+            ("text/plain; charset=utf-8", "text/plain"),
+        ],
+    )
+    def test_content_type_is_reduced_to_a_plain_media_type(
+        self, api_key_client, workspace, issue, attachment, stored, served
+    ):
+        attachment.attributes["type"] = stored
         attachment.save()
         with mock.patch(S3_STORAGE_PATH) as storage:
             storage.return_value.get_object.return_value = {"Body": FakeBody(b"hello")}
             response = api_key_client.get(content_url(workspace, issue, attachment))
 
         assert response.status_code == status.HTTP_200_OK
-        assert response["Content-Type"] == "application/octet-stream"
+        assert response["Content-Type"] == served
 
     @pytest.mark.django_db
     def test_too_large_is_413(self, api_key_client, workspace, issue, attachment):
