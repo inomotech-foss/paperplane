@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { ApiError } from "@plane/services";
 import type { CollaborationState } from "@plane/editor";
-import type { TDocumentPayload } from "@plane/types";
+import type { TDocumentPayload, TStoredPageDescription } from "@plane/types";
 import { usePageFallback } from "./use-page-fallback";
 
 const seed = vi.hoisted(() => vi.fn((_html: string, _title?: string) => new Uint8Array([1])));
@@ -42,12 +42,21 @@ const syncTimeout: CollaborationState = {
 
 const httpError = (status: number) => new ApiError(new Response(null, { status }), {});
 
+/** The stored page: its binary, of `bytes` bytes, and its generation. */
+const stored = (bytes = 0, generation: number | null = null): TStoredPageDescription => ({
+  binary: new ArrayBuffer(bytes),
+  generation,
+});
+
 const createEditor = () => {
-  const state = { isEmpty: true };
+  const state: { isEmpty: boolean; generation: number | null } = { isEmpty: true, generation: null };
   const editor = {
+    state,
     getDocument: vi.fn(() => ({ binary: new Uint8Array([2]), html: "<p>x</p>", json: {} })),
+    getProviderDocumentGeneration: vi.fn(() => state.generation),
     isProviderDocumentEmpty: vi.fn(() => state.isEmpty),
-    setProviderDocument: vi.fn((_value: Uint8Array) => {
+    setProviderDocument: vi.fn((_value: Uint8Array, generation?: number | null) => {
+      if (state.isEmpty && state.generation === null && generation != null) state.generation = generation;
       state.isEmpty = false;
     }),
   };
@@ -56,13 +65,13 @@ const createEditor = () => {
 
 type TSetup = {
   isContentEditable?: boolean;
-  fetchPageDescription?: () => Promise<ArrayBuffer>;
+  fetchPageDescription?: () => Promise<TStoredPageDescription>;
   updatePageDescription?: (data: TDocumentPayload) => Promise<void>;
 };
 
 const setup = ({
   isContentEditable = true,
-  fetchPageDescription = vi.fn(async () => new ArrayBuffer(0)),
+  fetchPageDescription = vi.fn(async () => stored()),
   updatePageDescription = vi.fn(async () => {}),
 }: TSetup = {}) => {
   const editor = createEditor();
@@ -136,15 +145,15 @@ describe("usePageFallback", () => {
   });
 
   it("merges a server binary instead of seeding", async () => {
-    const { editor } = setup({ fetchPageDescription: vi.fn(async () => new ArrayBuffer(4)) });
+    const { editor } = setup({ fetchPageDescription: vi.fn(async () => stored(4)) });
     await flush();
 
     expect(seed).not.toHaveBeenCalled();
-    expect(editor.setProviderDocument).toHaveBeenCalledWith(new Uint8Array(4));
+    expect(editor.setProviderDocument).toHaveBeenCalledWith(new Uint8Array(4), null);
   });
 
   it("does not save over live edits while a sync timeout reconnects", async () => {
-    const fetchPageDescription = vi.fn(async () => new ArrayBuffer(0));
+    const fetchPageDescription = vi.fn(async () => stored());
     const updatePageDescription = vi.fn(async (_data: TDocumentPayload) => {});
     const { props, rerender } = setup({ fetchPageDescription, updatePageDescription });
     rerender(props(connected));
@@ -162,7 +171,7 @@ describe("usePageFallback", () => {
 
   it("shows the stored page without saving when a sync timeout hits an empty doc", async () => {
     const { editor, fetchPageDescription, updatePageDescription, props, rerender } = setup({
-      fetchPageDescription: vi.fn(async () => new ArrayBuffer(4)),
+      fetchPageDescription: vi.fn(async () => stored(4)),
     });
     rerender(props(connected));
     await flush();
@@ -176,23 +185,23 @@ describe("usePageFallback", () => {
     await act(() => vi.advanceTimersByTimeAsync(AUTO_SAVE_MS * 3));
 
     expect(fetchPageDescription).toHaveBeenCalledTimes(1);
-    expect(editor.setProviderDocument).toHaveBeenCalledWith(new Uint8Array(4));
+    expect(editor.setProviderDocument).toHaveBeenCalledWith(new Uint8Array(4), null);
     expect(seed).not.toHaveBeenCalled();
     expect(updatePageDescription).not.toHaveBeenCalled();
   });
 
   it("skips the save when the stored page already has every change", async () => {
     hasChangesBeyond.mockReturnValue(false);
-    const { editor, updatePageDescription } = setup({ fetchPageDescription: vi.fn(async () => new ArrayBuffer(4)) });
+    const { editor, updatePageDescription } = setup({ fetchPageDescription: vi.fn(async () => stored(4)) });
     await flush();
 
-    expect(editor.setProviderDocument).toHaveBeenCalledWith(new Uint8Array(4));
+    expect(editor.setProviderDocument).toHaveBeenCalledWith(new Uint8Array(4), null);
     expect(hasChangesBeyond).toHaveBeenCalledWith(new Uint8Array([2]), new Uint8Array(4));
     expect(updatePageDescription).not.toHaveBeenCalled();
   });
 
   it("never overlaps runs", async () => {
-    const fetchPageDescription = vi.fn(() => new Promise<ArrayBuffer>(() => {}));
+    const fetchPageDescription = vi.fn(() => new Promise<TStoredPageDescription>(() => {}));
     setup({ fetchPageDescription });
     await flush();
     await act(() => vi.advanceTimersByTimeAsync(AUTO_SAVE_MS * 3));
@@ -232,5 +241,48 @@ describe("usePageFallback", () => {
 
     expect(fetchPageDescription).toHaveBeenCalledTimes(3);
     expect(updatePageDescription).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not merge or save a document of a replaced generation", async () => {
+    const { editor, updatePageDescription } = setup({ fetchPageDescription: vi.fn(async () => stored(4, 3)) });
+    editor.state.isEmpty = false;
+    editor.state.generation = 2;
+    await flush();
+    await act(() => vi.advanceTimersByTimeAsync(AUTO_SAVE_MS * 3));
+
+    expect(editor.setProviderDocument).not.toHaveBeenCalled();
+    expect(updatePageDescription).not.toHaveBeenCalled();
+  });
+
+  it("does not merge or save a document of unknown generation", async () => {
+    const { editor, updatePageDescription } = setup({ fetchPageDescription: vi.fn(async () => stored(0, 3)) });
+    editor.state.isEmpty = false;
+    await flush();
+
+    expect(editor.setProviderDocument).not.toHaveBeenCalled();
+    expect(seed).not.toHaveBeenCalled();
+    expect(updatePageDescription).not.toHaveBeenCalled();
+  });
+
+  it("saves a document of the stored generation with that generation", async () => {
+    const updatePageDescription = vi.fn(async (_data: TDocumentPayload) => {});
+    const { editor } = setup({ fetchPageDescription: vi.fn(async () => stored(4, 3)), updatePageDescription });
+    editor.state.isEmpty = false;
+    editor.state.generation = 3;
+    await flush();
+
+    expect(editor.setProviderDocument).toHaveBeenCalledWith(new Uint8Array(4), 3);
+    expect(updatePageDescription).toHaveBeenCalledWith(expect.objectContaining({ description_generation: 3 }));
+  });
+
+  it("gives an empty document the generation of the stored page it loads", async () => {
+    const updatePageDescription = vi.fn(async (_data: TDocumentPayload) => {});
+    const { editor } = setup({ fetchPageDescription: vi.fn(async () => stored(0, 5)), updatePageDescription });
+    await flush();
+
+    expect(seed).toHaveBeenCalledTimes(1);
+    expect(editor.setProviderDocument).toHaveBeenCalledWith(new Uint8Array([1]), 5);
+    expect(editor.state.generation).toBe(5);
+    expect(updatePageDescription).toHaveBeenCalledWith(expect.objectContaining({ description_generation: 5 }));
   });
 });

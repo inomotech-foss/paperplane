@@ -63,6 +63,7 @@ from plane.db.models import (
 )
 from plane.utils.error_codes import ERROR_CODES
 from plane.utils.live_access import notify_live_access_changed
+from plane.utils.live_content import GENERATION_HEADER, notify_live_content_replaced, replaced_description
 from plane.utils.page_control import PageControlError, check_unlock, copy_page, queue_copy_tasks
 from plane.utils.page_order import PagePlacementError, move_page, placement_error_response
 from plane.utils.order_queryset import PAGE_ORDER_BY_ALLOWLIST, sanitize_order_by
@@ -227,7 +228,16 @@ class PageViewSet(BaseViewSet):
             serializer = PageUpdateSerializer(page, data=request.data, partial=True)
             page_description = page.description_html
             if serializer.is_valid():
-                serializer.save()
+                # HTML sent here bypasses the editor: like the public API, it starts a new generation
+                content_changed = (
+                    "description_html" in serializer.validated_data
+                    and serializer.validated_data["description_html"] != page_description
+                )
+                with transaction.atomic():
+                    serializer.save(**(replaced_description() if content_changed else {}))
+                    if content_changed:
+                        serializer.instance.refresh_from_db(fields=["description_generation"])
+                        notify_live_content_replaced(page=page.id)
                 # capture the page transaction
                 if serializer.validated_data.get("description_html"):
                     page_transaction.delay(
@@ -608,16 +618,34 @@ class PagesDescriptionViewSet(BaseViewSet):
 
         response = StreamingHttpResponse(stream_data(), content_type="application/octet-stream")
         response["Content-Disposition"] = 'attachment; filename="page_description.bin"'
+        # read from the same row as the binary, so the two always belong together
+        response[GENERATION_HEADER] = str(page.description_generation)
         return response
 
-    @extend_schema(request=PageBinaryUpdateSerializer, responses={200: MessageResponseSerializer})
+    @extend_schema(
+        request=PageBinaryUpdateSerializer,
+        responses={
+            200: MessageResponseSerializer,
+            409: OpenApiResponse(description="The body was replaced since the given description_generation"),
+        },
+    )
     def partial_update(self, request, slug, project_id, page_id):
-        page = Page.objects.get(
-            Q(owned_by=self.request.user) | Q(access=0),
-            pk=page_id,
-            workspace__slug=slug,
-            projects__id=project_id,
-            project_pages__deleted_at__isnull=True,
+        # The row stays locked until the save commits, so a body replaced outside the
+        # editor cannot land between the generation check and the save.
+        with transaction.atomic():
+            return self._update_description(request, slug, project_id, page_id)
+
+    def _update_description(self, request, slug, project_id, page_id):
+        page = (
+            Page.objects.filter(
+                Q(owned_by=self.request.user) | Q(access=0),
+                pk=page_id,
+                workspace__slug=slug,
+                projects__id=project_id,
+                project_pages__deleted_at__isnull=True,
+            )
+            .select_for_update(of=("self",))
+            .get()
         )
 
         if page.is_locked:
@@ -647,6 +675,17 @@ class PagesDescriptionViewSet(BaseViewSet):
         # Use serializer for validation and update
         serializer = PageBinaryUpdateSerializer(page, data=request.data, partial=True)
         if serializer.is_valid():
+            generation = serializer.validated_data.pop("description_generation", None)
+            # Without a generation (a client from before generations) the save is taken as before.
+            if generation is not None and generation != page.description_generation:
+                return Response(
+                    {
+                        "error_code": ERROR_CODES["PAGE_DESCRIPTION_REPLACED"],
+                        "error_message": "PAGE_DESCRIPTION_REPLACED",
+                        "description_generation": page.description_generation,
+                    },
+                    status=status.HTTP_409_CONFLICT,
+                )
             serializer.save()
 
             # Capture the page transaction
@@ -688,7 +727,7 @@ class PageLiveAccessEndpoint(BaseAPIView):
             and page.archived_at is None
             and ProjectPagePermission().has_page_access(request, self, "PATCH")
         )
-        return Response({"access": "edit" if can_edit else "read"})
+        return Response({"access": "edit" if can_edit else "read", "generation": page.description_generation})
 
 
 class PageDuplicateEndpoint(BaseAPIView):

@@ -296,6 +296,9 @@ class PageBinaryUpdateSerializer(serializers.Serializer):
     description_binary = serializers.CharField(required=False, allow_blank=True)
     description_html = serializers.CharField(required=False, allow_blank=True)
     description_json = serializers.JSONField(required=False, allow_null=True)
+    # The generation of the document the binary was taken from. A save of an older
+    # generation is refused: the body was replaced outside the editor since.
+    description_generation = serializers.IntegerField(required=False, min_value=0, write_only=True)
 
     def validate_description_binary(self, value):
         return decode_description_binary(value)

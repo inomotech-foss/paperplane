@@ -14,7 +14,7 @@ import {
 } from "@plane/editor";
 // plane types
 import { isApiError } from "@plane/services";
-import type { TDocumentPayload } from "@plane/types";
+import type { TDocumentPayload, TStoredPageDescription } from "@plane/types";
 // hooks
 import useAutoSave from "@/hooks/use-auto-save";
 import { isFallbackStage, isSyncTimeout } from "@/lib/collaboration-stage";
@@ -26,9 +26,9 @@ const RETRY_MAX_DELAY_MS = 5 * 60_000;
 type TArgs = {
   editorRef: React.RefObject<Pick<
     EditorRefApi,
-    "getDocument" | "isProviderDocumentEmpty" | "setProviderDocument"
+    "getDocument" | "getProviderDocumentGeneration" | "isProviderDocumentEmpty" | "setProviderDocument"
   > | null>;
-  fetchPageDescription: () => Promise<ArrayBuffer>;
+  fetchPageDescription: () => Promise<TStoredPageDescription>;
   collaborationState: CollaborationState | null;
   updatePageDescription: (data: TDocumentPayload) => Promise<void>;
   page: Pick<TPageInstance, "description_html" | "isContentEditable" | "name">;
@@ -71,18 +71,27 @@ export const usePageFallback = (args: TArgs) => {
     isRunningRef.current = true;
     setIsFetchingFallbackBinary(true);
     try {
-      const latestEncodedDescription = await fetchPageDescription();
-      const savedBinary =
-        latestEncodedDescription && latestEncodedDescription.byteLength > 0
-          ? new Uint8Array(latestEncodedDescription)
-          : undefined;
+      const stored = await fetchPageDescription();
+      const savedBinary = stored.binary.byteLength > 0 ? new Uint8Array(stored.binary) : undefined;
+      // The body was replaced outside the editor since this document was loaded (or the document's generation is
+      // unknown). Merging the two would bring the replaced body back, so the document is neither merged nor saved.
+      // The live server refuses it too, and the editor then starts over with the new body.
+      if (
+        stored.generation !== null &&
+        !editor.isProviderDocumentEmpty() &&
+        editor.getProviderDocumentGeneration() !== stored.generation
+      ) {
+        isBlockedRef.current = true;
+        return;
+      }
       if (savedBinary) {
-        editor.setProviderDocument(savedBinary);
+        editor.setProviderDocument(savedBinary, stored.generation);
       } else if (editor.isProviderDocumentEmpty()) {
         // A seed has its own client ID, so applying it to a non-empty doc would duplicate the content.
         const { page } = argsRef.current;
         editor.setProviderDocument(
-          getBinaryDataFromDocumentEditorHTMLString(page.description_html ?? "<p></p>", page.name)
+          getBinaryDataFromDocumentEditorHTMLString(page.description_html ?? "<p></p>", page.name),
+          stored.generation
         );
       }
 
@@ -96,6 +105,8 @@ export const usePageFallback = (args: TArgs) => {
         description_binary: convertBinaryDataToBase64String(binary),
         description_html: html,
         description_json: json,
+        // the API refuses the save if the body was replaced meanwhile
+        ...(stored.generation === null ? {} : { description_generation: stored.generation }),
       });
       failureCountRef.current = 0;
       nextAttemptAtRef.current = 0;
@@ -134,7 +145,9 @@ export const usePageFallback = (args: TArgs) => {
     setIsFetchingFallbackBinary(true);
     try {
       const stored = await argsRef.current.fetchPageDescription();
-      if (stored.byteLength > 0 && editor.isProviderDocumentEmpty()) editor.setProviderDocument(new Uint8Array(stored));
+      if (stored.binary.byteLength > 0 && editor.isProviderDocumentEmpty()) {
+        editor.setProviderDocument(new Uint8Array(stored.binary), stored.generation);
+      }
     } catch (error) {
       console.error(error);
     } finally {

@@ -25,6 +25,8 @@ export type FakeApi = {
   delayMs: number;
   /** The most access requests that were open at the same time. */
   maxConcurrentAccess: number;
+  /** The page's document generation the access endpoint reports. Left out of the answer when undefined. */
+  generation: number | undefined;
   close: () => Promise<void>;
 };
 
@@ -56,7 +58,7 @@ export const startFakeApi = async (): Promise<FakeApi> => {
       if (access === "drop") return req.socket.destroy();
       if (access === "malformed") return reply(200, { access: "admin" });
       if (typeof access === "number") return reply(access, {});
-      return reply(200, { access });
+      return reply(200, api.generation === undefined ? { access } : { access, generation: api.generation });
     }, api.delayMs);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -69,6 +71,7 @@ export const startFakeApi = async (): Promise<FakeApi> => {
     accessUsers: [],
     delayMs: 0,
     maxConcurrentAccess: 0,
+    generation: undefined,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
   return api;

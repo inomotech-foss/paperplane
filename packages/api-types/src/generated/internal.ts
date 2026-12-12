@@ -9932,6 +9932,8 @@ export interface components {
         };
         PageLiveAccess: {
             access: components["schemas"]["PageLiveAccessAccessEnum"];
+            /** @description The current generation of the page's document, see Page.description_generation */
+            generation: number;
         };
         /**
          * @description * `edit` - edit
@@ -10819,6 +10821,7 @@ export interface components {
             description_binary?: string;
             description_html?: string;
             description_json?: unknown;
+            description_generation?: number;
         };
         PatchedPageCommentRequest: {
             /** Format: uuid */
@@ -25172,6 +25175,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MessageResponse"];
                 };
+            };
+            /** @description The body was replaced since the given description_generation */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
