@@ -52,7 +52,8 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/services/page/handler", () => ({
   getPageService: () => ({
-    fetchDescriptionBinary: (id: string) => Promise.resolve(api.saved.get(id) ?? new Uint8Array()),
+    fetchDescriptionBinary: (id: string) =>
+      Promise.resolve({ binary: api.saved.get(id) ?? new Uint8Array(), generation: null }),
     fetchDetails: (id: string) => Promise.resolve(api.details.get(id) ?? { name: "" }),
     updateDescriptionBinary: (id: string, payload: TDocumentPayload) => {
       api.saved.set(id, Buffer.from(payload.description_binary!, "base64"));

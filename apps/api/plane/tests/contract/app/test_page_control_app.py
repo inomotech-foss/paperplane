@@ -96,6 +96,19 @@ class TestReadOnlyForPeople:
         managed.refresh_from_db()
         assert managed.description_html == "<p>v1</p>"
 
+    def test_the_lock_is_checked_before_the_generation(self, workspace, project, member, managed):
+        """A save of the current generation is still refused: the page is managed, not replaced."""
+        response = client_for(member).patch(
+            url(workspace, project, managed, "description/"),
+            {"description_html": "<p>by hand</p>", "description_generation": managed.description_generation},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.data["error_code"] == ERROR_CODES["PAGE_LOCKED"]
+        managed.refresh_from_db()
+        assert managed.description_html == "<p>v1</p>"
+
     def test_its_owner_cannot_unlock_it(self, workspace, project, member, bot):
         """A page a bot took over stays the owner's page, but the lock is the bot's."""
         managed = make_page(workspace, project, member, managed_by=bot, is_locked=True)

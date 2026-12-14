@@ -3,9 +3,12 @@
 
 import { IncomingMessage } from "node:http";
 import { Socket } from "node:net";
+import { Hocuspocus } from "@hocuspocus/server";
 import type { ConnectionConfiguration } from "@hocuspocus/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { getDocumentGeneration, setDocumentGeneration } from "@plane/editor/lib";
 import { onAuthenticate } from "@/lib/auth";
+import { isDocumentReplaced } from "@/lib/document-generation";
 import type { HocusPocusServerContext } from "@/types";
 import { PAGE, PROJECT, WORKSPACE, startFakeApi } from "../helpers/fake-api";
 import type { FakeAccess, FakeApi, FakeUser } from "../helpers/fake-api";
@@ -24,14 +27,28 @@ afterAll(async () => {
   await api.close();
 });
 
+let instance: Hocuspocus;
+
 beforeEach(() => {
   api.users.clear();
   api.accessRequests.length = 0;
+  api.generation = undefined;
+  instance = new Hocuspocus({ quiet: true });
 });
 
-type Options = { params?: Record<string, string>; documentName?: string; user?: Partial<FakeUser>; tokenId?: string };
+type Options = {
+  params?: Record<string, string>;
+  documentName?: string;
+  user?: Partial<FakeUser>;
+  tokenId?: string;
+  /** The generation the client declares. Left out of the token when undefined. */
+  generation?: number | null;
+};
 
-const authenticate = (access: FakeAccess, { params = {}, documentName = PAGE, user, tokenId = "u1" }: Options = {}) => {
+const authenticate = (
+  access: FakeAccess,
+  { params = {}, documentName = PAGE, user, tokenId = "u1", generation }: Options = {}
+) => {
   api.users.set("session=u1", { id: "u1", access, ...user });
   const connectionConfig: ConnectionConfiguration = { readOnly: false, isAuthenticated: false };
   const context: HocusPocusServerContext = {
@@ -49,11 +66,13 @@ const authenticate = (access: FakeAccess, { params = {}, documentName = PAGE, us
   });
   const socket = new Socket();
   const destroy = vi.spyOn(socket, "destroy");
+  const token = { id: tokenId, cookie: "session=u1", ...(generation === undefined ? {} : { generation }) };
   const result = onAuthenticate({
+    instance,
     requestHeaders: {},
     requestParameters,
     context,
-    token: JSON.stringify({ id: tokenId, cookie: "session=u1" }),
+    token: JSON.stringify(token),
     documentName,
     connectionConfig,
     request: new IncomingMessage(socket),
@@ -130,5 +149,63 @@ describe("onAuthenticate page access", () => {
     await expect(result).rejects.toThrow("Page access denied");
     expect(destroy).not.toHaveBeenCalled();
     expect(api.accessRequests).toEqual([]);
+  });
+});
+
+const load = async (server: Hocuspocus, generation: number) => {
+  const document = await server.createDocument(PAGE, {}, "socket", { readOnly: false, isAuthenticated: true });
+  setDocumentGeneration(document, generation);
+  return document;
+};
+
+describe("onAuthenticate document generations", () => {
+  it.each([
+    ["the current generation", 2],
+    ["no local copy", null],
+    ["a client from before generations", undefined],
+  ])("accepts a client declaring %s", async (_label, generation) => {
+    api.generation = 2;
+    const { result } = authenticate("edit", { generation });
+
+    await expect(result).resolves.toEqual({ user: { id: "u1", name: "u1" } });
+  });
+
+  it.each([
+    ["an older generation", 1],
+    ["a local copy of unknown generation", -1],
+  ])("refuses a client declaring %s, without dropping its socket", async (_label, generation) => {
+    api.generation = 2;
+    const { result, destroy } = authenticate("edit", { generation });
+
+    await expect(result).rejects.toMatchObject({ reason: "document-replaced" });
+    expect(destroy).not.toHaveBeenCalled();
+  });
+
+  it("accepts any client while the API reports no generation", async () => {
+    const { result } = authenticate("edit", { generation: 7 });
+
+    await expect(result).resolves.toBeDefined();
+  });
+
+  it("drops a copy of an older generation the server still holds before the client joins it", async () => {
+    const stale = await load(instance, 1);
+    api.generation = 2;
+
+    const { result } = authenticate("edit", { generation: null });
+
+    await expect(result).resolves.toBeDefined();
+    expect(isDocumentReplaced(stale)).toBe(true);
+    expect(instance.documents.has(PAGE)).toBe(false);
+  });
+
+  it("keeps a copy of the current generation", async () => {
+    const current = await load(instance, 2);
+    api.generation = 2;
+
+    const { result } = authenticate("edit", { generation: 2 });
+
+    await expect(result).resolves.toBeDefined();
+    expect(instance.documents.get(PAGE)).toBe(current);
+    expect(getDocumentGeneration(current)).toBe(2);
   });
 });

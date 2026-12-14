@@ -251,7 +251,7 @@ def test_project_deletion_publishes_the_project(django_capture_on_commit_callbac
 def test_deleted_project_denies_live_access_before_the_cascade(workspace, project, member, page):
     client = APIClient()
     client.force_authenticate(user=member)
-    assert client.get(page_url(workspace, project, page, "live-access")).data == {"access": "edit"}
+    assert client.get(page_url(workspace, project, page, "live-access")).data == {"access": "edit", "generation": 0}
 
     # Only the project row, as the membership and page link cascade runs later in a task.
     Project.objects.filter(pk=project.pk).update(deleted_at=timezone.now())

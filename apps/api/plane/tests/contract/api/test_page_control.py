@@ -19,6 +19,7 @@ from plane.db.models import (
     User,
     WorkspaceMember,
 )
+from plane.utils import live_content
 from plane.utils.error_codes import ERROR_CODES
 
 pytestmark = [pytest.mark.contract, pytest.mark.django_db]
@@ -145,6 +146,38 @@ class TestManagedPages:
 
         managed.refresh_from_db()
         assert managed.description_html == "<p>v1</p>"
+
+    def test_its_bot_writing_the_body_starts_a_new_generation(
+        self, bot_client, managed, workspace, project, tasks, django_capture_on_commit_callbacks
+    ):
+        """The lock keeps people out, not the live editor's copies: open documents must still be dropped."""
+        Page.objects.filter(pk=managed.pk).update(description_binary=b"stale yjs state")
+        redis = mock.Mock()
+        with (
+            mock.patch.object(live_content, "_redis", return_value=redis),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            response = bot_client.patch(
+                page_url(workspace, project, managed), {"description_html": "<p>v2</p>"}, format="json"
+            )
+
+        assert response.status_code == status.HTTP_200_OK, response.data
+        managed.refresh_from_db()
+        assert managed.description_generation == 1
+        assert managed.description_binary is None
+        redis.publish.assert_called_once()
+
+    def test_a_refused_write_keeps_the_generation(self, api_key_client, managed, workspace, project):
+        redis = mock.Mock()
+        with mock.patch.object(live_content, "_redis", return_value=redis):
+            response = api_key_client.patch(
+                page_url(workspace, project, managed), {"description_html": "<p>by hand</p>"}, format="json"
+            )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        managed.refresh_from_db()
+        assert managed.description_generation == 0
+        redis.publish.assert_not_called()
 
     def test_a_person_can_still_move_it(self, api_key_client, managed, workspace, project, create_user, tasks):
         parent = Page.objects.create(name="Records", workspace=workspace, owned_by=create_user)

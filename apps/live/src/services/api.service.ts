@@ -82,6 +82,18 @@ export abstract class APIService {
     return this.fetchWith(method, path, options, (response) => response.arrayBuffer());
   }
 
+  /** Same as `requestBinary`, with the response headers. */
+  protected requestBinaryWithHeaders(
+    method: HttpMethod,
+    path: string,
+    options: RequestOptions = {}
+  ): Promise<{ body: ArrayBuffer; headers: Headers }> {
+    return this.fetchWith(method, path, options, async (response) => ({
+      body: await response.arrayBuffer(),
+      headers: response.headers,
+    }));
+  }
+
   /** The timeout and the caller's signal also cover `read`, so a stalled body fails like a stalled request. */
   private async fetchWith<T>(
     method: HttpMethod,

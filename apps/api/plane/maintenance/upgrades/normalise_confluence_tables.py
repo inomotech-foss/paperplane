@@ -29,7 +29,7 @@ from plane.importers.confluence.repair import repair_page_html
 from plane.maintenance.upgrade import Batch, DataUpgrade, JsonValue, keyset_batch
 from plane.utils.content_validator import validate_html_content
 from plane.utils.html_processor import strip_tags
-from plane.utils.live_content import notify_live_content_replaced
+from plane.utils.live_content import notify_live_content_replaced, replaced_description
 
 logger = logging.getLogger("plane.maintenance")
 
@@ -115,7 +115,7 @@ def _upgrade_page(page: Page, has_binary: bool, in_force_html: str | None) -> st
     if in_force_html is not None and old_html == in_force_html:
         return IN_FORCE
 
-    values: dict[str, object] = {"description_binary": None, "description_json": {}}
+    values: dict[str, object] = replaced_description()
     if changed:
         values.update(description_html=new_html, description_stripped=strip_tags(new_html))
     written = Page.all_objects.filter(pk=page.pk, description_html=page.description_html).update(**values)
@@ -124,8 +124,8 @@ def _upgrade_page(page: Page, has_binary: bool, in_force_html: str | None) -> st
         return RACED
     if changed:
         _record_versions(page, old_html, new_html)
-    # an open document would otherwise save its old body (and its fixed widths) back
-    notify_live_content_replaced(page=page.id, description_html=new_html if changed else old_html)
+    # an open document is reloaded, so it cannot save its old body (and its fixed widths) back
+    notify_live_content_replaced(page=page.id)
     return REWRITTEN if changed else REBUILT
 
 

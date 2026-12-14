@@ -76,6 +76,11 @@ class Page(ChangeTrackerMixin, BaseModel):
     # Set on a snapshot, a copy of a page taken for an audit or a review. A
     # frozen page stays locked: nobody can unlock it or change its content.
     frozen_at = models.DateTimeField(null=True, blank=True)
+    # Raised whenever the body is replaced outside the collaborative editor (API, data
+    # upgrades, imports). The editor's Yjs state only merges with state of the same
+    # generation: the live server and the browsers drop what they hold of an older one,
+    # and a save of an older one is refused, so a replaced body cannot be written back.
+    description_generation = models.PositiveIntegerField(default=0)
 
     class Meta:
         verbose_name = "Page"

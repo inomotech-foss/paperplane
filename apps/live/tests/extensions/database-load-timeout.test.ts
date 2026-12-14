@@ -20,7 +20,10 @@ vi.mock("@/redis", () => ({ redisManager: { getClient: () => null } }));
 vi.mock("@/services/page/handler", () => ({
   // Ignores the abort signal, like a request whose body never ends
   getPageService: () => ({
-    fetchDescriptionBinary: () => api.fetches.shift()?.() ?? Promise.resolve(new Uint8Array()),
+    fetchDescriptionBinary: async () => ({
+      binary: await (api.fetches.shift()?.() ?? Promise.resolve(new Uint8Array())),
+      generation: null,
+    }),
   }),
 }));
 

@@ -32,7 +32,7 @@ from plane.utils.page_control import (
     readable_page,
     snapshot_name,
 )
-from plane.utils.live_content import notify_live_content_replaced
+from plane.utils.live_content import notify_live_content_replaced, replaced_description
 from plane.utils.page_order import PagePlacementError, move_page, next_sort_order, placement_error_response
 from .base import BaseAPIView
 from plane.utils.openapi import (
@@ -309,10 +309,10 @@ class PageDetailAPIEndpoint(BaseAPIView):
             new_description_html = serializer.validated_data.get("description_html", old_description_html)
             content_changed = new_description_html != old_description_html
             # The editor loads description_binary in preference to the HTML, and the
-            # live server saves it back over the HTML. A new body therefore drops the
-            # stale binary and JSON, and live rebuilds them from the HTML, as it does
-            # for imported pages.
-            derived = {"description_binary": None, "description_json": {}} if content_changed else {}
+            # live server and the browsers merge what they hold into it. A new body
+            # therefore starts a new generation of the document: live rebuilds it from
+            # the HTML, and what anyone holds of the old one is discarded.
+            derived = replaced_description() if content_changed else {}
 
             try:
                 with transaction.atomic():
@@ -324,10 +324,9 @@ class PageDetailAPIEndpoint(BaseAPIView):
                             serializer.instance, _ = move_page(page.id, project_id, request.user, parent_id)
                     serializer.save(**derived, **control)
                     if content_changed:
-                        # an open document would otherwise save its old body over this one
-                        notify_live_content_replaced(
-                            page=page.id, description_html=serializer.instance.description_html
-                        )
+                        serializer.instance.refresh_from_db(fields=["description_generation"])
+                        # an open document is reloaded with the new body
+                        notify_live_content_replaced(page=page.id)
             except PagePlacementError as error:
                 return Response(placement_error_response(error), status=status.HTTP_400_BAD_REQUEST)
 

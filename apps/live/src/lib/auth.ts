@@ -6,9 +6,10 @@
 
 // plane imports
 import type { IncomingHttpHeaders, IncomingMessage } from "http";
-import type { ConnectionConfiguration } from "@hocuspocus/server";
+import type { ConnectionConfiguration, Hocuspocus } from "@hocuspocus/server";
 import { z } from "zod";
 import { logger } from "@plane/logger";
+import { DocumentReplacedError, dropStaleDocument } from "@/lib/document-generation";
 import { AppError } from "@/lib/errors";
 import { isAccessDenied } from "@/lib/page-access";
 // services
@@ -20,6 +21,8 @@ import type { HocusPocusServerContext, TDocumentTypes } from "@/types";
 const tokenSchema = z.looseObject({
   id: z.string().optional(),
   cookie: z.string().optional(),
+  // The generation of the client's local copy: null when it has none, absent for a client from before generations
+  generation: z.number().int().nullish(),
 });
 
 const isDocumentType = (value: string | null): value is TDocumentTypes => value === "project_page";
@@ -39,7 +42,9 @@ export const onAuthenticate = async ({
   documentName,
   connectionConfig,
   request,
+  instance,
 }: {
+  instance: Hocuspocus;
   requestHeaders: IncomingHttpHeaders;
   context: HocusPocusServerContext;
   requestParameters: URLSearchParams;
@@ -50,6 +55,7 @@ export const onAuthenticate = async ({
 }) => {
   let cookie: string | undefined = undefined;
   let userId: string | undefined = undefined;
+  let declaredGeneration: number | null | undefined = undefined;
 
   // Extract cookie (fallback to request headers) and userId from token (for scenarios where
   // the cookies are not passed in the request headers)
@@ -57,6 +63,7 @@ export const onAuthenticate = async ({
     const parsedToken = tokenSchema.parse(JSON.parse(token));
     userId = parsedToken.id;
     cookie = parsedToken.cookie;
+    declaredGeneration = parsedToken.generation;
   } catch (error) {
     const appError = new AppError(error, {
       context: { operation: "onAuthenticate" },
@@ -93,13 +100,21 @@ export const onAuthenticate = async ({
     });
 
     // Hocuspocus shares a loaded document with every connection to the same name, so each one needs its own check.
-    const access = await checkPageAccess({
+    const { access, generation } = await checkPageAccess({
       cookie: context.cookie,
       workspaceSlug: context.workspaceSlug,
       projectId: context.projectId,
       pageId: documentName,
     });
     connectionConfig.readOnly = access === "read";
+
+    if (generation !== null) {
+      // A local copy of another generation holds a body that was replaced since. It would merge back into the page,
+      // so the client is refused before any of its state is applied, and starts over with an empty document.
+      if (declaredGeneration != null && declaredGeneration !== generation) throw new DocumentReplacedError();
+      // a copy this server still holds of an older generation is dropped before the connection joins it
+      await dropStaleDocument(instance, documentName, generation);
+    }
 
     return authentication;
   } catch (error) {
@@ -110,7 +125,8 @@ export const onAuthenticate = async ({
 };
 
 const isRefused = (error: unknown) =>
-  error instanceof AppError && (isAccessDenied(error) || error.code === "AUTH_USER_MISMATCH");
+  error instanceof DocumentReplacedError ||
+  (error instanceof AppError && (isAccessDenied(error) || error.code === "AUTH_USER_MISMATCH"));
 
 const logFailure = (message: string, error: AppError) => {
   if (isRefused(error)) logger.warn(message, error);
@@ -119,7 +135,7 @@ const logFailure = (message: string, error: AppError) => {
 
 const checkPageAccess = async (target: TPageAccessTarget) => {
   try {
-    return await new PageAccessService().fetchAccess(target);
+    return await new PageAccessService().fetchLiveAccess(target);
   } catch (error) {
     const appError = new AppError(error, {
       context: { operation: "checkPageAccess" },

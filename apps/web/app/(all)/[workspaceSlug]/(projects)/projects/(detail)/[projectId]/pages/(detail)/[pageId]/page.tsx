@@ -79,7 +79,7 @@ function PageDetailsPage({ params }: Route.ComponentProps) {
         await projectPageVersionService.fetchAllVersions(workspaceSlug, projectId, pageId),
       fetchDescriptionBinary: async () => {
         // an empty buffer takes the same path as no description
-        if (!id) return new ArrayBuffer(0);
+        if (!id) return { binary: new ArrayBuffer(0), generation: null };
         return await projectPageService.fetchDescriptionBinary(workspaceSlug, projectId, id);
       },
       fetchEntity: fetchEntityCallback,

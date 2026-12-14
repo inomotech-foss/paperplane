@@ -14748,6 +14748,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
           description: ''
+        '409':
+          description: The body was replaced since the given description_generation
   /api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/duplicate/:
     post:
       operationId: workspaces_projects_pages_duplicate_create
@@ -29988,8 +29990,12 @@ components:
       properties:
         access:
           $ref: '#/components/schemas/PageLiveAccessAccessEnum'
+        generation:
+          type: integer
+          description: The current generation of the page's document, see Page.description_generation
       required:
       - access
+      - generation
     PageLiveAccessAccessEnum:
       enum:
       - edit
@@ -32141,6 +32147,10 @@ components:
           type: string
         description_json:
           nullable: true
+        description_generation:
+          type: integer
+          minimum: 0
+          writeOnly: true
     PatchedPageCommentRequest:
       type: object
       properties:

@@ -64,7 +64,7 @@ def test_owner_edits_private_page(session_client, workspace, project, create_use
 
     response = live_access(session_client, workspace, project, page)
 
-    assert documented(response) == {"access": "edit"}
+    assert documented(response) == {"access": "edit", "generation": 0}
 
 
 @pytest.mark.parametrize("role", [ADMIN, MEMBER])
@@ -73,7 +73,7 @@ def test_member_edits_public_page(workspace, project, owner, role):
     add_member(workspace, project, user, role)
     page = make_page(workspace, project, owner)
 
-    assert live_access(client_for(user), workspace, project, page).data == {"access": "edit"}
+    assert live_access(client_for(user), workspace, project, page).data == {"access": "edit", "generation": 0}
 
 
 @pytest.mark.parametrize("role", [ADMIN, MEMBER, GUEST])
@@ -100,7 +100,7 @@ def test_guest_reads_with_guest_view_all_features(workspace, owner):
     add_member(workspace, project, guest, GUEST)
     page = make_page(workspace, project, owner)
 
-    assert live_access(client_for(guest), workspace, project, page).data == {"access": "read"}
+    assert live_access(client_for(guest), workspace, project, page).data == {"access": "read", "generation": 0}
 
 
 def test_guest_edits_own_page(workspace, project):
@@ -108,7 +108,7 @@ def test_guest_edits_own_page(workspace, project):
     add_member(workspace, project, guest, GUEST)
     page = make_page(workspace, project, guest)
 
-    assert live_access(client_for(guest), workspace, project, page).data == {"access": "edit"}
+    assert live_access(client_for(guest), workspace, project, page).data == {"access": "edit", "generation": 0}
 
 
 def test_workspace_member_outside_the_project_is_denied(workspace, project, owner):
@@ -163,8 +163,8 @@ def test_locked_or_archived_page_is_read_only(session_client, workspace, project
     own_page = make_page(workspace, project, create_user, access=Page.PRIVATE_ACCESS, **state)
     other_page = make_page(workspace, project, owner, **state)
 
-    assert live_access(session_client, workspace, project, own_page).data == {"access": "read"}
-    assert live_access(session_client, workspace, project, other_page).data == {"access": "read"}
+    assert live_access(session_client, workspace, project, own_page).data == {"access": "read", "generation": 0}
+    assert live_access(session_client, workspace, project, other_page).data == {"access": "read", "generation": 0}
 
 
 def test_anonymous_is_denied(api_client, workspace, project, create_user):

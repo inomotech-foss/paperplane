@@ -24,6 +24,7 @@ import { CORE_EDITOR_META } from "@/constants/meta";
 import type { EditorRefApi, IEditorProps } from "@/types";
 // local imports
 import { getParagraphCount } from "./common";
+import { getDocumentGeneration, setDocumentGeneration } from "./document-generation";
 import { STORED_PAGE_ORIGIN, isDocumentEditorYDocEmpty } from "./yjs-utils";
 import { insertContentAtSavedSelection } from "./insert-content-at-cursor-position";
 import { scrollSummary, scrollToNodeViaDOMCoordinates } from "./scroll-to-node";
@@ -166,6 +167,7 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
     },
     isToolbarItemActive: (item) => isToolbarMenuItemActive(getEditorMenuItems(editor), item),
     isProviderDocumentEmpty: () => !provider?.document || isDocumentEditorYDocEmpty(provider.document),
+    getProviderDocumentGeneration: () => (provider?.document ? getDocumentGeneration(provider.document) : null),
     listenToRealTimeUpdate: () => provider && { on: provider.on.bind(provider), off: provider.off.bind(provider) },
     onDocumentInfoChange: (callback) => {
       const handleDocumentInfoChange = () => {
@@ -243,9 +245,13 @@ export const getEditorRefHelpers = (args: TArgs): EditorRefApi => {
         console.error("An error occurred while setting focus at position:", error);
       }
     },
-    setProviderDocument: (value) => {
+    setProviderDocument: (value, generation) => {
       const document = provider?.document;
       if (!document) return;
+      // state of no known generation takes the generation of what is merged into it
+      if (generation != null && getDocumentGeneration(document) === null && isDocumentEditorYDocEmpty(document)) {
+        setDocumentGeneration(document, generation);
+      }
       Y.applyUpdate(document, value, STORED_PAGE_ORIGIN);
     },
     undo: () => editor?.commands.undo(),

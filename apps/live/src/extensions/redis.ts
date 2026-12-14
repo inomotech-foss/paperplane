@@ -9,6 +9,7 @@ import { ExecutionError, Redlock, ResourceLockedError } from "@sesamecare-oss/re
 import { OutgoingMessage } from "@hocuspocus/server";
 import type { afterLoadDocumentPayload, onConfigurePayload, onStoreDocumentPayload } from "@hocuspocus/server";
 import { logger } from "@plane/logger";
+import { isDocumentReplaced } from "@/lib/document-generation";
 import { DocumentLoadTimeoutError } from "@/lib/document-load-timeout";
 import { AppError } from "@/lib/errors";
 import { waitForRedisReady } from "@/lib/wait-for-redis";
@@ -40,6 +41,21 @@ export class Redis extends HocuspocusRedis {
 
   constructor(private readonly subscribeTimeoutMs = 10_000) {
     super({ redis: getRedisClient() });
+    // The upstream handler reads every message on the connection as a document update. It must skip the admin
+    // channel, which carries JSON, and a replaced document: until that is unloaded it must not answer another server,
+    // which may already hold the page's new generation and would merge the old body into it.
+    const upstream = this.sub.listeners("messageBuffer");
+    this.sub.removeAllListeners("messageBuffer");
+    this.sub.on("messageBuffer", (channel: Buffer, data: Buffer) => {
+      if (!this.isForLiveDocument(channel.toString())) return;
+      for (const listener of upstream) Reflect.apply(listener, this.sub, [channel, data]);
+    });
+  }
+
+  private isForLiveDocument(channel: string): boolean {
+    if (channel === this.ADMIN_CHANNEL) return false;
+    const document = this.instance?.documents.get(channel.slice(this.configuration.prefix.length + 1));
+    return document === undefined || !isDocumentReplaced(document);
   }
 
   /**

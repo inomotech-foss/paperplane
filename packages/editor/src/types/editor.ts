@@ -161,6 +161,8 @@ export type CoreEditorRefApi = {
   isMenuItemActive: <T extends TEditorCommands>(props: TCommandWithPropsWithItemKey<T>) => boolean;
   isToolbarItemActive: <T extends TEditorCommands>(item: TToolbarItemCommand<T>) => boolean;
   isProviderDocumentEmpty: () => boolean;
+  /** The generation the collaborative document's state belongs to, or null while it is not known. */
+  getProviderDocumentGeneration: () => number | null;
   listenToRealTimeUpdate: () => TDocumentEventEmitter | undefined;
   onDocumentInfoChange: (callback: (documentInfo: TDocumentInfo) => void) => () => void;
   onHeadingChange: (callback: (headings: IMarking[]) => void) => () => void;
@@ -172,7 +174,8 @@ export type CoreEditorRefApi = {
   setEditorValue: (content: string, emitUpdate?: boolean) => void;
   setEditorValueAtCursorPosition: (content: string) => void;
   setFocusAtPosition: (position: number) => void;
-  setProviderDocument: (value: Uint8Array) => void;
+  /** Merges a stored state into the collaborative document. Pass the stored generation when the document was empty. */
+  setProviderDocument: (value: Uint8Array, generation?: number | null) => void;
   undo: () => void;
 };
 

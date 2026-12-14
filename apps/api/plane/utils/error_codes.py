@@ -11,7 +11,7 @@ ERROR_CODES = {
     # pages
     "PAGE_LOCKED": 4701,
     "PAGE_ARCHIVED": 4702,
-    # 4703 is PAGE_DESCRIPTION_REPLACED (live write-back fix)
+    "PAGE_DESCRIPTION_REPLACED": 4703,
     "PAGE_MANAGED": 4704,
     "PAGE_FROZEN": 4705,
 }

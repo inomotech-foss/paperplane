@@ -395,9 +395,23 @@ class TestPageBodyUpdateKeepsTheEditorInStep:
             )
 
         [event] = live_events.published()
-        assert event["page"] == str(opened_page.id)
-        assert event["html"] == "<p>Revised</p>"
-        assert event["id"]
+        opened_page.refresh_from_db()
+        assert opened_page.description_generation == 1
+        assert event == {"page": str(opened_page.id), "generation": 1}
+
+    def test_new_body_starts_a_new_generation_each_time(
+        self, api_key_client, workspace, project, opened_page, live_events, django_capture_on_commit_callbacks
+    ):
+        for body in ("<p>First</p>", "<p>Second</p>"):
+            with django_capture_on_commit_callbacks(execute=True):
+                response = api_key_client.patch(
+                    self.url(workspace, project, opened_page), {"description_html": body}, format="json"
+                )
+            assert response.status_code == status.HTTP_200_OK
+
+        opened_page.refresh_from_db()
+        assert opened_page.description_generation == 2
+        assert [event["generation"] for event in live_events.published()] == [1, 2]
 
     def test_new_body_is_versioned_like_an_editor_save(
         self, api_key_client, workspace, project, create_user, opened_page, live_events
@@ -433,6 +447,7 @@ class TestPageBodyUpdateKeepsTheEditorInStep:
         opened_page.refresh_from_db()
         assert bytes(opened_page.description_binary) == b"stale yjs state"
         assert opened_page.description_json == {"type": "doc", "content": [{"type": "paragraph"}]}
+        assert opened_page.description_generation == 0
         assert live_events.published() == []
         live_events.track_page_version.delay.assert_not_called()
 

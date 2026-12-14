@@ -5,8 +5,9 @@
  */
 
 import type { ApiSchema } from "@plane/api-types";
+import { DOCUMENT_GENERATION_HEADER, parseDocumentGeneration } from "@plane/editor";
 import { unwrap } from "@plane/services";
-import type { TDocumentPayload, TPage } from "@plane/types";
+import type { TDocumentPayload, TPage, TStoredPageDescription } from "@plane/types";
 import { apiClient } from "@/services/api-client";
 import { toPage, toPageCreateBody, toPageUpdateBody } from "./page-convert";
 
@@ -121,16 +122,29 @@ export class ProjectPageService {
     );
   }
 
-  /** The Yjs document of the page. Empty when the page has none. */
-  async fetchDescriptionBinary(workspaceSlug: string, projectId: string, pageId: string): Promise<ArrayBuffer> {
+  /**
+   * The Yjs document of the page, empty when the page has none, with the generation it belongs to (null when the
+   * API does not send one).
+   */
+  async fetchDescriptionBinary(
+    workspaceSlug: string,
+    projectId: string,
+    pageId: string
+  ): Promise<TStoredPageDescription> {
+    let generation: number | null = null;
     // openapi-fetch returns no data for an empty body with Content-Length 0.
     const binary: ArrayBuffer | undefined = await unwrap(
-      apiClient.GET("/api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/description/", {
-        params: pagePath(workspaceSlug, projectId, pageId),
-        parseAs: "arrayBuffer",
-      })
+      apiClient
+        .GET("/api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/description/", {
+          params: pagePath(workspaceSlug, projectId, pageId),
+          parseAs: "arrayBuffer",
+        })
+        .then((result) => {
+          generation = parseDocumentGeneration(result.response.headers.get(DOCUMENT_GENERATION_HEADER));
+          return result;
+        })
     );
-    return binary ?? new ArrayBuffer(0);
+    return { binary: binary ?? new ArrayBuffer(0), generation };
   }
 
   async updateDescription(

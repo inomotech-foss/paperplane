@@ -89,3 +89,6 @@ class PageMentionUserSerializer(serializers.Serializer):
 
 class PageLiveAccessSerializer(serializers.Serializer):
     access = serializers.ChoiceField(choices=["edit", "read"])
+    generation = serializers.IntegerField(
+        help_text="The current generation of the page's document, see Page.description_generation"
+    )
