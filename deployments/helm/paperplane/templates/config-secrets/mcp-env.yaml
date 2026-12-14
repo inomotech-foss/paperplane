@@ -1,4 +1,7 @@
 {{- if .Values.mcp.enabled }}
+{{- if and .Values.redis.local_setup (eq (int .Values.mcp.redisDb) 0) }}
+{{- fail "mcp.redisDb must not be 0: the API flushes Redis database 0 on every start, which would drop all MCP client registrations" }}
+{{- end }}
 {{- $generate := eq (include "plane.mcp.generateOAuth" $) "true" }}
 {{- if and $generate (not .Values.secretGenerator.enabled) }}
 {{- fail "mcp.enabled needs OAuth credentials: either set secretGenerator.enabled=true to have the chart mint them, or supply mcp.oauth.clientId and clientSecret" }}
@@ -38,12 +41,13 @@ data:
   PLANE_OAUTH_ALLOWED_REDIRECT_URIS: {{ join "," . | quote }}
   {{- end }}
   {{- if .Values.redis.local_setup }}
-  REDIS_HOST: "{{ .Release.Name }}-redis.{{ .Release.Namespace }}.svc.cluster.local"
-  REDIS_PORT: "6379"
+  # A database of its own: the API clears its cache (FLUSHDB on database 0) on
+  # every start, which would drop all OAuth client registrations and tokens.
+  REDIS_URL: "redis://{{ .Release.Name }}-redis.{{ .Release.Namespace }}.svc.{{ .Values.env.default_cluster_domain | default "cluster.local" }}:6379/{{ .Values.mcp.redisDb }}"
   {{- end }}
 ---
 # Read by the API, which reconciles the OAuth application from it on start. Kept
-# apart from the MCP server's own vars, which set REDIS_HOST among others.
+# apart from the MCP server's own vars, which set REDIS_URL among others.
 apiVersion: v1
 kind: ConfigMap
 metadata:

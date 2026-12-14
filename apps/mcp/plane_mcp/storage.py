@@ -70,57 +70,15 @@ def _url_password_override(url: str, password: str | None) -> dict[str, str]:
     return {}
 
 
-def _ping_redis_url(url: str, *, password: str | None = None, timeout_seconds: float = 5.0) -> None:
-    """Verify Redis reachability from a connection URL with a one-shot PING.
-
-    ``redis.Redis.from_url`` honours the scheme (``rediss://`` enables TLS)
-    and any query parameters. Raises ``RuntimeError`` on failure.
-    """
-    import redis  # local: only loaded when Redis is configured
-
-    client = redis.Redis.from_url(
-        url,
-        socket_connect_timeout=timeout_seconds,
-        socket_timeout=timeout_seconds,
-        **_url_password_override(url, password),
-    )
-    try:
-        client.ping()
-    except Exception as exc:
-        raise RuntimeError(f"Redis connection failed during startup PING: {exc}") from exc
-    finally:
-        with contextlib.suppress(Exception):
-            client.close()
-
-    logger.info("Redis connection verified (PING succeeded)")
-
-
-def _ping_redis(
-    host: str,
-    port: int,
-    *,
-    password: str | None = None,
-    ssl: bool = False,
-    timeout_seconds: float = 5.0,
-    retry_seconds: float = REDIS_PING_RETRY_SECONDS,
-) -> None:
-    """Verify Redis reachability with a synchronous PING, retrying until the deadline.
+def _ping_until_ready(make_client: Any, retry_seconds: float) -> None:
+    """PING a fresh client from ``make_client`` until it answers or the deadline passes.
 
     Raises ``RuntimeError`` once the retry window is exhausted.
     """
-    import redis  # local: only loaded when Redis is configured
-
     deadline = time.monotonic() + retry_seconds
     delay = 1.0
     while True:
-        client = redis.Redis(
-            host=host,
-            port=port,
-            password=password,
-            ssl=ssl,
-            socket_connect_timeout=timeout_seconds,
-            socket_timeout=timeout_seconds,
-        )
+        client = make_client()
         try:
             client.ping()
             logger.info("Redis connection verified (PING succeeded)")
@@ -135,6 +93,56 @@ def _ping_redis(
 
         time.sleep(delay)
         delay = min(delay * 2, 5.0)
+
+
+def _ping_redis_url(
+    url: str,
+    *,
+    password: str | None = None,
+    timeout_seconds: float = 5.0,
+    retry_seconds: float = REDIS_PING_RETRY_SECONDS,
+) -> None:
+    """Verify Redis reachability from a connection URL, retrying until the deadline.
+
+    ``redis.Redis.from_url`` honours the scheme (``rediss://`` enables TLS),
+    the database index in the path and any query parameters.
+    """
+    import redis  # local: only loaded when Redis is configured
+
+    _ping_until_ready(
+        lambda: redis.Redis.from_url(
+            url,
+            socket_connect_timeout=timeout_seconds,
+            socket_timeout=timeout_seconds,
+            **_url_password_override(url, password),
+        ),
+        retry_seconds,
+    )
+
+
+def _ping_redis(
+    host: str,
+    port: int,
+    *,
+    password: str | None = None,
+    ssl: bool = False,
+    timeout_seconds: float = 5.0,
+    retry_seconds: float = REDIS_PING_RETRY_SECONDS,
+) -> None:
+    """Verify Redis reachability with a synchronous PING, retrying until the deadline."""
+    import redis  # local: only loaded when Redis is configured
+
+    _ping_until_ready(
+        lambda: redis.Redis(
+            host=host,
+            port=port,
+            password=password,
+            ssl=ssl,
+            socket_connect_timeout=timeout_seconds,
+            socket_timeout=timeout_seconds,
+        ),
+        retry_seconds,
+    )
 
 
 def build_token_store() -> Any:

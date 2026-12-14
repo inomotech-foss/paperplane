@@ -474,6 +474,7 @@ workspaces the client may reach, and the server refuses any other.
 | mcp.oauth.existingSecret | | | Name of an existing secret holding `PLANE_OAUTH_PROVIDER_CLIENT_ID` and `PLANE_OAUTH_PROVIDER_CLIENT_SECRET`. Takes precedence over the two above |
 | mcp.allowedRedirectUris | [] | | Extra redirect URI patterns for MCP clients, on top of the built-in list for Claude, Cursor, VS Code and ChatGPT |
 | mcp.logUserInfo | false | | Include the calling user's display name in logs. Leave off to keep PII out |
+| mcp.redisDb | 1 | | Redis database for OAuth client registrations and tokens when `redis.local_setup` is true. Must not be `0`, which the API flushes on every start. With a remote Redis, set `REDIS_URL` through `mcp.extraEnv` instead, pointing at a database other than the one in `env.remote_redis_url` |
 | mcp.replicas | 1 | Yes | Number of pods to run |
 | mcp.memoryLimit | 1000Mi | | Memory limit |
 | mcp.cpuLimit | 500m | | CPU limit |
