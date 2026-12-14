@@ -207,6 +207,12 @@ mcp:
   allowedRedirectUris: []
   # Include the display name of the calling user in logs. Off keeps PII out.
   logUserInfo: false
+  # Redis database for OAuth client registrations and tokens when
+  # redis.local_setup is true. Must not be 0: the API flushes database 0 on
+  # every start. With a remote Redis, the MCP server gets no Redis settings
+  # from the chart; set REDIS_URL with a database other than the API's
+  # through extraEnv, e.g. redis://host:6379/1.
+  redisDb: 1
   extraEnv: []
   extraEnvFrom: []
   extraVolumeMounts: []
