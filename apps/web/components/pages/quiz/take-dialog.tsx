@@ -6,7 +6,6 @@
 import { useState } from "react";
 import { observer } from "mobx-react";
 // plane imports
-import { Badge } from "@makeplane/propel/components/badge";
 import { Button } from "@makeplane/propel/components/button";
 import {
   Dialog,
@@ -119,9 +118,9 @@ const TakeForm = observer(function TakeForm(props: TFormProps) {
               const isWrong = !!question.id && wrong.has(question.id);
               return (
                 <div key={question.id ?? index} className="space-y-1">
-                  {isWrong && <Badge variant="danger" size="sm" label={t("page_quiz_block.result.wrong")} />}
                   <RadioGroupField
                     label={label}
+                    error={isWrong ? t("page_quiz_block.result.wrong") : undefined}
                     name={question.id ?? `question-${index}`}
                     size="md"
                     density="compact"

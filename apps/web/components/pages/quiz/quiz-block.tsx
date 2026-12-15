@@ -194,15 +194,23 @@ export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlo
   const context = quizPanelContext(approval.isEnabled, versionId);
   const total = questions.length;
 
-  const {
-    data: state,
-    error,
-    mutate,
-  } = useSWR<TPageQuizState, unknown>(
+  // A block only in the live document is refused until the live server stores the page. That
+  // comes back as null rather than an error, since SWR stops refreshing on an error, and is asked
+  // again every few seconds until the block is there.
+  const { data, error, mutate } = useSWR<TPageQuizState | null, unknown>(
     ids ? quizStateKey(ids.pageId, ids.blockId) : null,
-    ids ? () => service.getState(ids.slug, ids.projectId, ids.pageId, ids.blockId) : null,
-    { revalidateOnFocus: false }
+    ids
+      ? () =>
+          service.getState(ids.slug, ids.projectId, ids.pageId, ids.blockId).catch((fetchError: unknown) => {
+            if (quizErrorCode(fetchError) === "NOT_A_QUIZ_BLOCK") return null;
+            throw fetchError;
+          })
+      : null,
+    { revalidateOnFocus: false, refreshInterval: (latest) => (latest === null ? 5000 : 0) }
   );
+  const state = data ?? undefined;
+  // With approvals off, or nothing approved yet, readers take the draft itself.
+  const hasVersionInForce = approval.isEnabled && !!(versionId ?? state?.version_id);
 
   // a new attempt changes the reader's state and, for managers, everyone's results
   const refresh = async () => {
@@ -231,8 +239,7 @@ export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlo
     }
   };
 
-  // A block only in the live document is not in any stored version yet.
-  const isNotSaved = quizErrorCode(error) === "NOT_A_QUIZ_BLOCK";
+  const isNotSaved = data === null;
   const heading =
     kind === "quiz"
       ? t("page_quiz_block.quiz_heading", { passMark: effectivePassMark(passMark, total), total })
@@ -284,7 +291,7 @@ export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlo
             onTake={() => setIsTaking(true)}
             onViewInForce={() => approval.setViewMode("approved")}
           />
-          {state.can_manage && state.key_complete === false && (
+          {state.can_manage && (hasVersionInForce || !approval.isEnabled) && state.key_complete === false && (
             <p className="text-12 text-warning-primary">{t("page_quiz_block.manage.key_incomplete")}</p>
           )}
           {state.can_manage && (
@@ -322,6 +329,7 @@ export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlo
           blockId={ids.blockId}
           kind={kind}
           questions={questions}
+          hasVersionInForce={hasVersionInForce}
         />
       )}
     </div>

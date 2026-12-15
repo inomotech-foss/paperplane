@@ -52,6 +52,8 @@ type Props = {
   kind: TQuizBlockKind;
   /** The questions as they are on screen: the draft in the editor, or the version in force. */
   questions: TQuizBlockQuestion[];
+  /** Whether readers take a version other than the draft; without one both warnings would say the same. */
+  hasVersionInForce: boolean;
 };
 
 type TFormProps = Omit<Props, "isOpen"> & { keyState: TPageQuizKeyState };
@@ -61,7 +63,8 @@ type TFormProps = Omit<Props, "isOpen"> & { keyState: TPageQuizKeyState };
  * instead of being reset by an effect.
  */
 const KeyForm = observer(function KeyForm(props: TFormProps) {
-  const { onClose, onSaved, workspaceSlug, projectId, pageId, blockId, kind, questions, keyState } = props;
+  const { onClose, onSaved, workspaceSlug, projectId, pageId, blockId, kind, questions, hasVersionInForce, keyState } =
+    props;
   const { t } = useTranslation();
   const { getUserDetails } = useMember();
   // states
@@ -131,7 +134,7 @@ const KeyForm = observer(function KeyForm(props: TFormProps) {
               {keyState.draft_key_complete === false && (
                 <p className="text-12 text-warning-primary">{t("page_quiz_block.key.draft_incomplete")}</p>
               )}
-              {keyState.key_complete === false && (
+              {hasVersionInForce && keyState.key_complete === false && (
                 <p className="text-12 text-warning-primary">{t("page_quiz_block.key.in_force_incomplete")}</p>
               )}
               {questions.map((question, index) => {
