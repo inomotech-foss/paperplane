@@ -3,7 +3,17 @@
  * See the LICENSE file for details.
  */
 
-import { Columns2, Frame, ListFilter, ListTree, Network, Paperclip, Workflow } from "lucide-react";
+import {
+  CircleCheckBig,
+  Columns2,
+  Frame,
+  ListChecks,
+  ListFilter,
+  ListTree,
+  Network,
+  Paperclip,
+  Workflow,
+} from "lucide-react";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // helpers
@@ -96,5 +106,27 @@ export const documentSlashCommandOptions: TSlashCommandAdditionalOption[] = [
     section: "general",
     pushAfter: "embed",
     command: ({ editor, range }) => insertAtomBlock(editor, CORE_EXTENSIONS.QUERY_BLOCK, range),
+  },
+  {
+    commandKey: "acknowledgement",
+    key: "acknowledgement",
+    title: "Acknowledgement",
+    description: "Ask readers to confirm they have read and understood this page.",
+    searchTerms: ["acknowledgement", "acknowledge", "confirm", "read and understood", "sign off"],
+    icon: <CircleCheckBig className="size-3.5" />,
+    section: "general",
+    pushAfter: "query-block",
+    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).insertQuizBlock("acknowledgement").run(),
+  },
+  {
+    commandKey: "quiz",
+    key: "quiz",
+    title: "Quiz",
+    description: "Multiple-choice questions, marked against an answer key only managers see.",
+    searchTerms: ["quiz", "questions", "test", "training", "multiple choice"],
+    icon: <ListChecks className="size-3.5" />,
+    section: "general",
+    pushAfter: "acknowledgement",
+    command: ({ editor, range }) => editor.chain().focus().deleteRange(range).insertQuizBlock("quiz").run(),
   },
 ];

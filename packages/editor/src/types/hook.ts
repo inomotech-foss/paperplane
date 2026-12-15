@@ -53,6 +53,7 @@ export type TCollaborativeEditorHookProps = TCoreHookProps &
     | "embedHandler"
     | "pageAttachmentsHandler"
     | "queryBlockHandler"
+    | "quizBlockHandler"
     | "workItemEmbedHandler"
   > &
   Pick<

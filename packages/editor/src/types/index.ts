@@ -18,6 +18,7 @@ export * from "./hook";
 export * from "./mention";
 export * from "./page-attachments";
 export * from "./query-block";
+export * from "./quiz-block";
 export * from "./slash-commands-suggestion";
 export * from "./work-item-embed";
 export * from "./document-collaborative-events";

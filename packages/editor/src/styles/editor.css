@@ -550,3 +550,49 @@ span[data-name][data-type="emoji"] img {
 .editor-column-component {
   min-width: 0;
 }
+
+/* acknowledgement and quiz blocks */
+.editor-quiz-block-component {
+  @apply my-2 rounded-md border border-subtle px-4 py-3;
+  counter-reset: quiz-question;
+}
+.editor-quiz-block-panel {
+  @apply mt-3 border-t border-subtle pt-3;
+}
+.editor-quiz-question-component {
+  @apply relative mt-3 pl-6;
+  counter-increment: quiz-question;
+}
+/* numbered like an ordered list, as in the PDF */
+.editor-quiz-question-component::before {
+  @apply absolute left-0 text-tertiary;
+  content: counter(quiz-question) ".";
+  line-height: inherit;
+}
+.editor-quiz-question-content > :first-child {
+  @apply font-medium;
+}
+.editor-quiz-option-component {
+  @apply flex items-start gap-2;
+}
+.editor-quiz-option-content {
+  @apply min-w-0 flex-1;
+}
+/* an empty circle, never a right-answer marker: the editor has no key */
+.editor-quiz-option-marker {
+  @apply mt-[0.45em] size-3 flex-shrink-0 rounded-full border border-strong;
+}
+.editor-quiz-question-actions,
+.editor-quiz-option-remove {
+  @apply opacity-0 transition-opacity;
+}
+.editor-quiz-question-component:hover > .editor-quiz-question-actions,
+.editor-quiz-question-component:focus-within > .editor-quiz-question-actions,
+.editor-quiz-option-component:hover > .editor-quiz-option-remove,
+.editor-quiz-option-component:focus-within > .editor-quiz-option-remove {
+  @apply opacity-100;
+}
+/* a question keeps at least two options */
+.editor-quiz-question-component[data-options="2"] .editor-quiz-option-remove {
+  @apply hidden;
+}

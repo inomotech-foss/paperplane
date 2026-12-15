@@ -47,6 +47,7 @@ function DocumentEditor(props: IDocumentEditorProps) {
     onChange,
     pageAttachmentsHandler,
     queryBlockHandler,
+    quizBlockHandler,
     user,
     value,
     workItemEmbedHandler,
@@ -70,6 +71,7 @@ function DocumentEditor(props: IDocumentEditorProps) {
         fileHandler,
         pageAttachmentsHandler,
         queryBlockHandler,
+        quizBlockHandler,
         userDetails: user ?? {
           id: "",
           name: "",
@@ -90,6 +92,7 @@ function DocumentEditor(props: IDocumentEditorProps) {
     flaggedExtensions,
     pageAttachmentsHandler,
     queryBlockHandler,
+    quizBlockHandler,
     user,
     workItemEmbedHandler,
   ]);
