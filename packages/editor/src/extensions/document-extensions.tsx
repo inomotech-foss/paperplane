@@ -17,6 +17,9 @@ import {
   EmbedExtension,
   PageAttachmentsExtension,
   QueryBlockExtension,
+  QuizBlockExtensionConfig,
+  QuizOptionExtensionConfig,
+  QuizQuestionExtensionConfig,
   SlashCommands,
   TableOfContentsExtension,
   WorkItemEmbedExtension,
@@ -91,6 +94,20 @@ const extensionRegistry: TDocumentEditorAdditionalExtensionsRegistry[] = [
   {
     isEnabled: () => true,
     getExtension: ({ workItemEmbedHandler }) => WorkItemEmbedExtension(workItemEmbedHandler),
+  },
+  // Acknowledgement and quiz blocks render as their content for now: a page written
+  // through the API keeps them when it opens in the editor.
+  {
+    isEnabled: () => true,
+    getExtension: () => QuizBlockExtensionConfig,
+  },
+  {
+    isEnabled: () => true,
+    getExtension: () => QuizQuestionExtensionConfig,
+  },
+  {
+    isEnabled: () => true,
+    getExtension: () => QuizOptionExtensionConfig,
   },
   {
     isEnabled: (disabledExtensions) => !disabledExtensions.includes("slash-commands"),
