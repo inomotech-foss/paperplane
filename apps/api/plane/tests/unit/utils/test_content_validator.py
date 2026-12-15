@@ -150,3 +150,29 @@ class TestScriptStripping:
         assert "onerror" not in clean
         assert "javascript:" not in clean
         assert "iframe" not in clean
+
+
+@pytest.mark.unit
+class TestQuizBlocks:
+    """Questions and options are content; the answer key is not, so nothing in the HTML may carry it."""
+
+    QUIZ = (
+        '<quiz-block-component data-id="b1" pass-mark="8"><p>Intro</p>'
+        '<quiz-question-component data-id="q1"><p>Q</p>'
+        '<quiz-option-component data-id="o1"><p>A</p></quiz-option-component>'
+        '<quiz-option-component data-id="o2"><p>B</p></quiz-option-component>'
+        "</quiz-question-component></quiz-block-component>"
+    )
+
+    def test_quiz_tags_ids_and_pass_mark_survive(self):
+        _, _, clean = validate_html_content(self.QUIZ)
+
+        assert clean == self.QUIZ
+
+    def test_a_pasted_answer_key_is_stripped(self):
+        html = self.QUIZ.replace('data-id="o2"', 'data-id="o2" data-correct="true" correct="true"')
+
+        _, _, clean = validate_html_content(html)
+
+        assert "correct" not in clean
+        assert 'data-id="o2"' in clean

@@ -28,6 +28,8 @@ export type TPageQueryResult = {
 export type TPageQueryReportItem = ApiSchema<"PageQueryReportRow">;
 export type TPageQueryContributor = ApiSchema<"PageQueryContributor">;
 export type TPageQueryLabel = ApiSchema<"PageQueryLabel">;
+/** One person's status for an acknowledgement or quiz block, with the page it is on. */
+export type TPageQueryAcknowledgement = ApiSchema<"PageQuizReportRow">;
 
 type TQuery = NonNullable<InternalPaths["/api/workspaces/{slug}/page-query/"]["get"]["parameters"]["query"]>;
 type TKind = NonNullable<TQuery["kind"]>;
@@ -82,7 +84,12 @@ export function toPageQuery(params: TPageQueryParams): TQuery {
   };
 }
 
-type TRow = ApiSchema<"PageQueryRow"> | TPageQueryLabel | TPageQueryReportItem | TPageQueryContributor;
+type TRow =
+  | ApiSchema<"PageQueryRow">
+  | TPageQueryLabel
+  | TPageQueryReportItem
+  | TPageQueryContributor
+  | TPageQueryAcknowledgement;
 
 const toPageQueryResult = (row: ApiSchema<"PageQueryRow">): TPageQueryResult => ({
   ...row,
@@ -119,6 +126,6 @@ export class PageQueryService {
 
   async queryContributors(workspaceSlug: string, params: TPageQueryParams): Promise<TPageQueryContributor[]> {
     const rows = await this.rows(workspaceSlug, params);
-    return rows.flatMap((row) => ("user_id" in row ? [row] : []));
+    return rows.flatMap((row) => ("page_count" in row ? [row] : []));
   }
 }

@@ -11,7 +11,8 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from plane.db.models import Page, Project, ProjectMember, ProjectPage, User, WorkspaceMember
+from plane.db.models import Page, PageQuizKey, Project, ProjectMember, ProjectPage, User, WorkspaceMember
+from plane.utils import page_quiz
 from plane.utils.error_codes import ERROR_CODES
 
 pytestmark = [pytest.mark.contract, pytest.mark.django_db]
@@ -188,3 +189,15 @@ class TestDuplicate:
         page = make_page(workspace, project, member, parent=parent)
 
         assert self.duplicate(member, workspace, project, page).parent_id == parent.id
+
+    def test_the_copy_has_no_answer_key(self, workspace, project, member, copy_tasks):
+        """Whoever duplicates owns the copy, so a copied key would be theirs to read."""
+        page = make_page(workspace, project, member)
+        page.description_html = '<quiz-block-component data-id="b"><p>I have read it.</p></quiz-block-component>'
+        page.save(update_fields=["description_html"])
+        page_quiz.set_key(page, project.id, member, "b", expected_users=[str(member.id)])
+
+        copy = self.duplicate(member, workspace, project, page)
+
+        assert PageQuizKey.objects.filter(page=page).count() == 1
+        assert not PageQuizKey.objects.filter(page=copy).exists()

@@ -87,6 +87,11 @@ CUSTOM_TAGS = {
     "math-inline-component",
     "math-block-component",
     "query-block-component",
+    # acknowledgement and quiz blocks (plane.utils.page_quiz). The answer key is not
+    # content: no attribute for it is allowed, so a key pasted into the HTML is stripped.
+    "quiz-block-component",
+    "quiz-question-component",
+    "quiz-option-component",
 }
 ALLOWED_TAGS = nh3.ALLOWED_TAGS | CUSTOM_TAGS
 
@@ -173,6 +178,7 @@ ATTRIBUTES = {
         "columns",
         "status",
     },
+    "quiz-block-component": {"pass-mark"},
     "issue-embed-component": {
         "id",
         "entity_identifier",

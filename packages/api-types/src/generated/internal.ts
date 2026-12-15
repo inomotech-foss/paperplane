@@ -4036,6 +4036,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workspaces_projects_pages_quizzes_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/attempts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workspaces_projects_pages_quizzes_attempts_retrieve"];
+        put?: never;
+        post: operations["workspaces_projects_pages_quizzes_attempts_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/key/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workspaces_projects_pages_quizzes_key_retrieve"];
+        put: operations["workspaces_projects_pages_quizzes_key_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/status/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workspaces_projects_pages_quizzes_status_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/versions/": {
         parameters: {
             query?: never;
@@ -8857,6 +8921,12 @@ export interface components {
             readonly actor: string;
             readonly actor_detail: components["schemas"]["UserLite"];
         };
+        /**
+         * @description * `acknowledgement` - Acknowledgement
+         *     * `quiz` - Quiz
+         * @enum {string}
+         */
+        Kind6d1Enum: "acknowledgement" | "quiz";
         Label: {
             /** Format: uuid */
             parent: string | null;
@@ -9397,6 +9467,11 @@ export interface components {
              * @description Defaults to a year from now
              */
             next_review_date?: string | null;
+            /**
+             * @description An editorial change: confirmations and passed quizzes of the previous revision stay current
+             * @default false
+             */
+            editorial: boolean;
         };
         PageApprovalEvent: {
             /** Format: uuid */
@@ -9419,6 +9494,7 @@ export interface components {
             readonly legacy_approved_at_raw: string;
             /** @description For a baselined event, the approval the page recorded before, in words; otherwise empty */
             readonly legacy_note: string;
+            readonly editorial: boolean;
             /** Format: date-time */
             readonly created_at: string;
         };
@@ -10004,6 +10080,9 @@ export interface components {
             /** @description Every page whose parent or sort order changed */
             pages: components["schemas"]["PageOrder"][];
         };
+        PageQueryAcknowledgements: {
+            results: components["schemas"]["PageQuizReportRow"][];
+        };
         PageQueryContributor: {
             /** Format: uuid */
             user_id: string;
@@ -10041,7 +10120,7 @@ export interface components {
             /** Format: uuid */
             project_id: string | null;
         };
-        PageQueryResponse: components["schemas"]["PageQueryPages"] | components["schemas"]["PageQueryLabels"] | components["schemas"]["PageQueryReport"] | components["schemas"]["PageQueryContributors"];
+        PageQueryResponse: components["schemas"]["PageQueryPages"] | components["schemas"]["PageQueryLabels"] | components["schemas"]["PageQueryReport"] | components["schemas"]["PageQueryContributors"] | components["schemas"]["PageQueryAcknowledgements"];
         PageQueryRow: {
             /** Format: uuid */
             readonly id: string;
@@ -10066,6 +10145,185 @@ export interface components {
             property_colors?: {
                 [key: string]: string;
             };
+        };
+        PageQuizAttempt: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly page: string;
+            readonly block_id: string;
+            readonly kind: components["schemas"]["Kind6d1Enum"];
+            /** Format: uuid */
+            readonly user: string | null;
+            /** @description Name and email at the time, kept when the user is gone */
+            readonly user_display: string;
+            /**
+             * Format: uuid
+             * @description The page version the attempt was made on
+             */
+            readonly version: string;
+            /** @description approved or baseline when the version was in force; empty without approvals */
+            readonly in_force_kind: string;
+            /** @description The approval revision of the version (0 for a baseline); null without approvals */
+            readonly revision: number | null;
+            /** @description The key revision the attempt was marked with */
+            key_revision: number | null;
+            /** @description Question id to the option id chosen; empty for a confirmation */
+            readonly answers: unknown;
+            /** @description Ids of the questions answered wrong. The right options are never returned */
+            readonly wrong: unknown;
+            readonly score: number | null;
+            readonly total: number | null;
+            readonly pass_mark: number | null;
+            /** @description Always true for a confirmation */
+            readonly passed: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        PageQuizAttemptRequestRequest: {
+            /**
+             * Format: uuid
+             * @description The version the person saw. With approvals on it must be the version in force
+             */
+            version_id?: string | null;
+            /** @description Question id to option id, one per question. Leave out for an acknowledgement */
+            answers?: {
+                [key: string]: string;
+            };
+        };
+        PageQuizKey: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly block_id: string;
+            readonly revision: number;
+            /** @description Question id to the id of its right option */
+            readonly answers: unknown;
+            /** @description Ids of the people who must confirm or pass; empty means every member */
+            readonly expected_users: unknown;
+            /**
+             * Format: uuid
+             * @description Who saved this revision
+             */
+            readonly created_by: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        PageQuizKeyState: {
+            block_id: string;
+            /**
+             * @description null when the block is gone
+             *
+             *     * `acknowledgement` - Acknowledgement
+             *     * `quiz` - Quiz
+             */
+            kind: (components["schemas"]["Kind6d1Enum"] | components["schemas"]["NullEnum"]) | null;
+            /** @description The current revision; null before the first save */
+            key: components["schemas"]["PageQuizKey"] | null;
+            /** @description The key covers every question of the version attempts go to; null for an acknowledgement */
+            key_complete: boolean | null;
+            /** @description The key covers every question of the current draft; null for an acknowledgement */
+            draft_key_complete: boolean | null;
+            /** @description Every revision, newest first, with history=true */
+            history: components["schemas"]["PageQuizKey"][];
+        };
+        PageQuizKeyUpdateRequest: {
+            /** @description Question id to the id of its right option. Left out: kept as it was */
+            answers?: {
+                [key: string]: string;
+            };
+            /** @description Users who must confirm or pass; empty means every project member. Left out: kept as it was */
+            expected_users?: string[];
+        };
+        PageQuizReportRow: {
+            /** Format: uuid */
+            user_id: string;
+            user_display: string;
+            /** @description Still an active project member or admin */
+            is_active: boolean;
+            /**
+             * @description current: confirmed or passed on the version in force (or an editorial revision since); outdated: on an earlier version; missing: never
+             *
+             *     * `current` - Current
+             *     * `outdated` - Outdated
+             *     * `missing` - Missing
+             */
+            status: components["schemas"]["StatusC72Enum"];
+            /**
+             * Format: uuid
+             * @description Version of the latest confirmation or pass
+             */
+            confirmed_version: string | null;
+            confirmed_revision: number | null;
+            /** Format: date-time */
+            confirmed_at: string | null;
+            /** Format: date-time */
+            first_passed_at: string | null;
+            best_score: number | null;
+            total: number | null;
+            attempts: number;
+            /** Format: date-time */
+            last_attempt_at: string | null;
+            /** Format: uuid */
+            page_id: string;
+            page_name: string;
+            /** Format: uuid */
+            project_id: string | null;
+            block_id: string;
+            kind: components["schemas"]["Kind6d1Enum"];
+        };
+        PageQuizState: {
+            block_id: string;
+            kind: components["schemas"]["Kind6d1Enum"];
+            question_count: number;
+            pass_mark: number | null;
+            /** @description The block is in the version attempts go to; false for a block only in the draft */
+            in_version: boolean;
+            /**
+             * Format: uuid
+             * @description The version attempts go to: the version in force, or the one holding the current body
+             */
+            version_id: string | null;
+            in_force_kind: string;
+            revision: number | null;
+            can_take: boolean;
+            /** @description Error code of why can_take is false */
+            take_blocked_reason: string | null;
+            /** @description May see everyone's results and the answer key */
+            can_manage: boolean;
+            /** @description Managers only; null otherwise */
+            key_complete: boolean | null;
+            my_status: components["schemas"]["PageQuizStatusRow"] | null;
+            my_last_attempt: components["schemas"]["PageQuizAttempt"] | null;
+        };
+        PageQuizStatusRow: {
+            /** Format: uuid */
+            user_id: string;
+            user_display: string;
+            /** @description Still an active project member or admin */
+            is_active: boolean;
+            /**
+             * @description current: confirmed or passed on the version in force (or an editorial revision since); outdated: on an earlier version; missing: never
+             *
+             *     * `current` - Current
+             *     * `outdated` - Outdated
+             *     * `missing` - Missing
+             */
+            status: components["schemas"]["StatusC72Enum"];
+            /**
+             * Format: uuid
+             * @description Version of the latest confirmation or pass
+             */
+            confirmed_version: string | null;
+            confirmed_revision: number | null;
+            /** Format: date-time */
+            confirmed_at: string | null;
+            /** Format: date-time */
+            first_passed_at: string | null;
+            best_score: number | null;
+            total: number | null;
+            attempts: number;
+            /** Format: date-time */
+            last_attempt_at: string | null;
         };
         PageRecentVisit: {
             /** Format: uuid */
@@ -10334,6 +10592,20 @@ export interface components {
         };
         PaginatedNotificationList: {
             results: components["schemas"]["Notification"][];
+            grouped_by: string | null;
+            sub_grouped_by: string | null;
+            total_count: number;
+            next_cursor: string;
+            prev_cursor: string;
+            next_page_results: boolean;
+            prev_page_results: boolean;
+            count: number;
+            total_pages: number;
+            total_results: number;
+            extra_stats: unknown;
+        };
+        PaginatedPageQuizAttemptList: {
+            results: components["schemas"]["PageQuizAttempt"][];
             grouped_by: string | null;
             sub_grouped_by: string | null;
             total_count: number;
@@ -12199,6 +12471,13 @@ export interface components {
             /** Format: double */
             sequence?: number;
         };
+        /**
+         * @description * `current` - Current
+         *     * `outdated` - Outdated
+         *     * `missing` - Missing
+         * @enum {string}
+         */
+        StatusC72Enum: "current" | "outdated" | "missing";
         Sticky: {
             /** Format: uuid */
             readonly id: string;
@@ -18975,7 +19254,7 @@ export interface operations {
                 /** @description Levels below root_page_id for tree, 1 to 20. 1 when omitted */
                 depth?: number;
                 /** @description The query to run. recent when omitted */
-                kind?: "by-label" | "contributors" | "decision-report" | "index" | "label-list" | "page-properties" | "recent" | "search" | "task-report" | "tree";
+                kind?: "acknowledgement-report" | "by-label" | "contributors" | "decision-report" | "index" | "label-list" | "page-properties" | "recent" | "search" | "task-report" | "tree";
                 /** @description Comma-separated label names, for by-label, page-properties and the reports */
                 labels?: string;
                 /** @description Rows to return, 1 to 100. 20 when omitted */
@@ -18992,7 +19271,7 @@ export interface operations {
                 search?: string;
                 /** @description The order of the pages */
                 sort?: "created" | "modified" | "title";
-                /** @description Only complete or incomplete tasks, for task-report */
+                /** @description Only complete or incomplete tasks for task-report; for acknowledgement-report, incomplete keeps people outdated or missing and complete those current */
                 status?: "complete" | "incomplete";
             };
             header?: never;
@@ -25396,6 +25675,242 @@ export interface operations {
             };
         };
     };
+    workspaces_projects_pages_quizzes_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The data-id of the quiz-block-component */
+                block_id: string;
+                page_id: string;
+                project_id: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageQuizState"];
+                };
+            };
+            /** @description Refused: see error_code */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    workspaces_projects_pages_quizzes_attempts_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Pagination cursor for getting next set of results */
+                cursor?: string;
+                /** @description Number of results per page (default: 20, max: 100) */
+                per_page?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The data-id of the quiz-block-component */
+                block_id: string;
+                page_id: string;
+                project_id: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPageQuizAttemptList"];
+                };
+            };
+        };
+    };
+    workspaces_projects_pages_quizzes_attempts_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The data-id of the quiz-block-component */
+                block_id: string;
+                page_id: string;
+                project_id: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PageQuizAttemptRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PageQuizAttemptRequestRequest"];
+                "multipart/form-data": components["schemas"]["PageQuizAttemptRequestRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageQuizAttempt"];
+                };
+            };
+            /** @description Refused: see error_code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: see error_code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: see error_code */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: see error_code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    workspaces_projects_pages_quizzes_key_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Also return every earlier revision of the settings */
+                history?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description The data-id of the quiz-block-component */
+                block_id: string;
+                page_id: string;
+                project_id: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageQuizKeyState"];
+                };
+            };
+            /** @description Refused: see error_code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    workspaces_projects_pages_quizzes_key_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The data-id of the quiz-block-component */
+                block_id: string;
+                page_id: string;
+                project_id: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PageQuizKeyUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PageQuizKeyUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PageQuizKeyUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageQuizKeyState"];
+                };
+            };
+            /** @description Refused: see error_code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused: see error_code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    workspaces_projects_pages_quizzes_status_list: {
+        parameters: {
+            query?: {
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The data-id of the quiz-block-component */
+                block_id: string;
+                page_id: string;
+                project_id: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageQuizStatusRow"][];
+                };
+            };
+            /** @description Refused: see error_code */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     workspaces_projects_pages_versions_retrieve: {
         parameters: {
             query?: never;
@@ -28460,7 +28975,7 @@ export const pathsApiWorkspacesSlugAdvanceAnalyticsChartsGetParametersQueryX_axi
 export const pathsApiWorkspacesSlugAdvanceAnalyticsStatsGetParametersQueryDate_filterValues: ReadonlyArray<FlattenedDeepRequired<paths>["/api/workspaces/{slug}/advance-analytics-stats/"]["get"]["parameters"]["query"]["date_filter"]> = ["last_30_days", "last_3_months", "last_7_days", "yesterday"];
 export const pathsApiWorkspacesSlugAdvanceAnalyticsStatsGetParametersQueryTypeValues: ReadonlyArray<FlattenedDeepRequired<paths>["/api/workspaces/{slug}/advance-analytics-stats/"]["get"]["parameters"]["query"]["type"]> = ["work-items"];
 export const pathsApiWorkspacesSlugAutomationsAutomation_idRunsGetParametersQueryStatusValues: ReadonlyArray<FlattenedDeepRequired<paths>["/api/workspaces/{slug}/automations/{automation_id}/runs/"]["get"]["parameters"]["query"]["status"]> = ["failed", "partial", "skipped", "success"];
-export const pathsApiWorkspacesSlugPageQueryGetParametersQueryKindValues: ReadonlyArray<FlattenedDeepRequired<paths>["/api/workspaces/{slug}/page-query/"]["get"]["parameters"]["query"]["kind"]> = ["by-label", "contributors", "decision-report", "index", "label-list", "page-properties", "recent", "search", "task-report", "tree"];
+export const pathsApiWorkspacesSlugPageQueryGetParametersQueryKindValues: ReadonlyArray<FlattenedDeepRequired<paths>["/api/workspaces/{slug}/page-query/"]["get"]["parameters"]["query"]["kind"]> = ["acknowledgement-report", "by-label", "contributors", "decision-report", "index", "label-list", "page-properties", "recent", "search", "task-report", "tree"];
 export const pathsApiWorkspacesSlugPageQueryGetParametersQueryScopeValues: ReadonlyArray<FlattenedDeepRequired<paths>["/api/workspaces/{slug}/page-query/"]["get"]["parameters"]["query"]["scope"]> = ["project"];
 export const pathsApiWorkspacesSlugPageQueryGetParametersQuerySortValues: ReadonlyArray<FlattenedDeepRequired<paths>["/api/workspaces/{slug}/page-query/"]["get"]["parameters"]["query"]["sort"]> = ["created", "modified", "title"];
 export const pathsApiWorkspacesSlugPageQueryGetParametersQueryStatusValues: ReadonlyArray<FlattenedDeepRequired<paths>["/api/workspaces/{slug}/page-query/"]["get"]["parameters"]["query"]["status"]> = ["complete", "incomplete"];
@@ -28531,6 +29046,7 @@ export const homeWidgetKeyEnumValues: ReadonlyArray<FlattenedDeepRequired<compon
 export const intakeWorkItemStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IntakeWorkItemStatusEnum"]> = [-2, -1, 0, 1, 2];
 export const issueEmailMessageStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IssueEmailMessageStatusEnum"]> = ["RECEIVED", "PENDING", "SENT", "FAILED"];
 export const issuePropertyRelationTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IssuePropertyRelationTypeEnum"]> = ["USER", "ISSUE"];
+export const kind6d1EnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Kind6d1Enum"]> = ["acknowledgement", "quiz"];
 export const legacyKindEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LegacyKindEnum"]> = ["approved", "other", "none"];
 export const moduleStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModuleStatusEnum"]> = ["backlog", "planned", "in-progress", "paused", "completed", "cancelled"];
 export const navigationControlPreferenceEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NavigationControlPreferenceEnum"]> = ["ACCORDION", "TABBED"];
@@ -28554,6 +29070,7 @@ export const scopeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["s
 export const skipReasonEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkipReasonEnum"]> = ["archived", "already_baselined", "already_approved", "in_review", "rejected", "already_submitted", "has_approval_history", "locked"];
 export const startOfTheWeekEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StartOfTheWeekEnum"]> = [0, 1, 2, 3, 4, 5, 6];
 export const stateGroupEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StateGroupEnum"]> = ["backlog", "unstarted", "started", "completed", "cancelled", "triage"];
+export const statusC72EnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StatusC72Enum"]> = ["current", "outdated", "missing"];
 export const timezoneEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TimezoneEnum"]> = ["Africa/Abidjan", "Africa/Accra", "Africa/Addis_Ababa", "Africa/Algiers", "Africa/Asmara", "Africa/Bamako", "Africa/Bangui", "Africa/Banjul", "Africa/Bissau", "Africa/Blantyre", "Africa/Brazzaville", "Africa/Bujumbura", "Africa/Cairo", "Africa/Casablanca", "Africa/Ceuta", "Africa/Conakry", "Africa/Dakar", "Africa/Dar_es_Salaam", "Africa/Djibouti", "Africa/Douala", "Africa/El_Aaiun", "Africa/Freetown", "Africa/Gaborone", "Africa/Harare", "Africa/Johannesburg", "Africa/Juba", "Africa/Kampala", "Africa/Khartoum", "Africa/Kigali", "Africa/Kinshasa", "Africa/Lagos", "Africa/Libreville", "Africa/Lome", "Africa/Luanda", "Africa/Lubumbashi", "Africa/Lusaka", "Africa/Malabo", "Africa/Maputo", "Africa/Maseru", "Africa/Mbabane", "Africa/Mogadishu", "Africa/Monrovia", "Africa/Nairobi", "Africa/Ndjamena", "Africa/Niamey", "Africa/Nouakchott", "Africa/Ouagadougou", "Africa/Porto-Novo", "Africa/Sao_Tome", "Africa/Tripoli", "Africa/Tunis", "Africa/Windhoek", "America/Adak", "America/Anchorage", "America/Anguilla", "America/Antigua", "America/Araguaina", "America/Argentina/Buenos_Aires", "America/Argentina/Catamarca", "America/Argentina/Cordoba", "America/Argentina/Jujuy", "America/Argentina/La_Rioja", "America/Argentina/Mendoza", "America/Argentina/Rio_Gallegos", "America/Argentina/Salta", "America/Argentina/San_Juan", "America/Argentina/San_Luis", "America/Argentina/Tucuman", "America/Argentina/Ushuaia", "America/Aruba", "America/Asuncion", "America/Atikokan", "America/Bahia", "America/Bahia_Banderas", "America/Barbados", "America/Belem", "America/Belize", "America/Blanc-Sablon", "America/Boa_Vista", "America/Bogota", "America/Boise", "America/Cambridge_Bay", "America/Campo_Grande", "America/Cancun", "America/Caracas", "America/Cayenne", "America/Cayman", "America/Chicago", "America/Chihuahua", "America/Ciudad_Juarez", "America/Costa_Rica", "America/Creston", "America/Cuiaba", "America/Curacao", "America/Danmarkshavn", "America/Dawson", "America/Dawson_Creek", "America/Denver", "America/Detroit", "America/Dominica", "America/Edmonton", "America/Eirunepe", "America/El_Salvador", "America/Fort_Nelson", "America/Fortaleza", "America/Glace_Bay", "America/Goose_Bay", "America/Grand_Turk", "America/Grenada", "America/Guadeloupe", "America/Guatemala", "America/Guayaquil", "America/Guyana", "America/Halifax", "America/Havana", "America/Hermosillo", "America/Indiana/Indianapolis", "America/Indiana/Knox", "America/Indiana/Marengo", "America/Indiana/Petersburg", "America/Indiana/Tell_City", "America/Indiana/Vevay", "America/Indiana/Vincennes", "America/Indiana/Winamac", "America/Inuvik", "America/Iqaluit", "America/Jamaica", "America/Juneau", "America/Kentucky/Louisville", "America/Kentucky/Monticello", "America/Kralendijk", "America/La_Paz", "America/Lima", "America/Los_Angeles", "America/Lower_Princes", "America/Maceio", "America/Managua", "America/Manaus", "America/Marigot", "America/Martinique", "America/Matamoros", "America/Mazatlan", "America/Menominee", "America/Merida", "America/Metlakatla", "America/Mexico_City", "America/Miquelon", "America/Moncton", "America/Monterrey", "America/Montevideo", "America/Montserrat", "America/Nassau", "America/New_York", "America/Nome", "America/Noronha", "America/North_Dakota/Beulah", "America/North_Dakota/Center", "America/North_Dakota/New_Salem", "America/Nuuk", "America/Ojinaga", "America/Panama", "America/Paramaribo", "America/Phoenix", "America/Port-au-Prince", "America/Port_of_Spain", "America/Porto_Velho", "America/Puerto_Rico", "America/Punta_Arenas", "America/Rankin_Inlet", "America/Recife", "America/Regina", "America/Resolute", "America/Rio_Branco", "America/Santarem", "America/Santiago", "America/Santo_Domingo", "America/Sao_Paulo", "America/Scoresbysund", "America/Sitka", "America/St_Barthelemy", "America/St_Johns", "America/St_Kitts", "America/St_Lucia", "America/St_Thomas", "America/St_Vincent", "America/Swift_Current", "America/Tegucigalpa", "America/Thule", "America/Tijuana", "America/Toronto", "America/Tortola", "America/Vancouver", "America/Whitehorse", "America/Winnipeg", "America/Yakutat", "Antarctica/Casey", "Antarctica/Davis", "Antarctica/DumontDUrville", "Antarctica/Macquarie", "Antarctica/Mawson", "Antarctica/McMurdo", "Antarctica/Palmer", "Antarctica/Rothera", "Antarctica/Syowa", "Antarctica/Troll", "Antarctica/Vostok", "Arctic/Longyearbyen", "Asia/Aden", "Asia/Almaty", "Asia/Amman", "Asia/Anadyr", "Asia/Aqtau", "Asia/Aqtobe", "Asia/Ashgabat", "Asia/Atyrau", "Asia/Baghdad", "Asia/Bahrain", "Asia/Baku", "Asia/Bangkok", "Asia/Barnaul", "Asia/Beirut", "Asia/Bishkek", "Asia/Brunei", "Asia/Chita", "Asia/Choibalsan", "Asia/Colombo", "Asia/Damascus", "Asia/Dhaka", "Asia/Dili", "Asia/Dubai", "Asia/Dushanbe", "Asia/Famagusta", "Asia/Gaza", "Asia/Hebron", "Asia/Ho_Chi_Minh", "Asia/Hong_Kong", "Asia/Hovd", "Asia/Irkutsk", "Asia/Jakarta", "Asia/Jayapura", "Asia/Jerusalem", "Asia/Kabul", "Asia/Kamchatka", "Asia/Karachi", "Asia/Kathmandu", "Asia/Khandyga", "Asia/Kolkata", "Asia/Krasnoyarsk", "Asia/Kuala_Lumpur", "Asia/Kuching", "Asia/Kuwait", "Asia/Macau", "Asia/Magadan", "Asia/Makassar", "Asia/Manila", "Asia/Muscat", "Asia/Nicosia", "Asia/Novokuznetsk", "Asia/Novosibirsk", "Asia/Omsk", "Asia/Oral", "Asia/Phnom_Penh", "Asia/Pontianak", "Asia/Pyongyang", "Asia/Qatar", "Asia/Qostanay", "Asia/Qyzylorda", "Asia/Riyadh", "Asia/Sakhalin", "Asia/Samarkand", "Asia/Seoul", "Asia/Shanghai", "Asia/Singapore", "Asia/Srednekolymsk", "Asia/Taipei", "Asia/Tashkent", "Asia/Tbilisi", "Asia/Tehran", "Asia/Thimphu", "Asia/Tokyo", "Asia/Tomsk", "Asia/Ulaanbaatar", "Asia/Urumqi", "Asia/Ust-Nera", "Asia/Vientiane", "Asia/Vladivostok", "Asia/Yakutsk", "Asia/Yangon", "Asia/Yekaterinburg", "Asia/Yerevan", "Atlantic/Azores", "Atlantic/Bermuda", "Atlantic/Canary", "Atlantic/Cape_Verde", "Atlantic/Faroe", "Atlantic/Madeira", "Atlantic/Reykjavik", "Atlantic/South_Georgia", "Atlantic/St_Helena", "Atlantic/Stanley", "Australia/Adelaide", "Australia/Brisbane", "Australia/Broken_Hill", "Australia/Darwin", "Australia/Eucla", "Australia/Hobart", "Australia/Lindeman", "Australia/Lord_Howe", "Australia/Melbourne", "Australia/Perth", "Australia/Sydney", "Canada/Atlantic", "Canada/Central", "Canada/Eastern", "Canada/Mountain", "Canada/Newfoundland", "Canada/Pacific", "Europe/Amsterdam", "Europe/Andorra", "Europe/Astrakhan", "Europe/Athens", "Europe/Belgrade", "Europe/Berlin", "Europe/Bratislava", "Europe/Brussels", "Europe/Bucharest", "Europe/Budapest", "Europe/Busingen", "Europe/Chisinau", "Europe/Copenhagen", "Europe/Dublin", "Europe/Gibraltar", "Europe/Guernsey", "Europe/Helsinki", "Europe/Isle_of_Man", "Europe/Istanbul", "Europe/Jersey", "Europe/Kaliningrad", "Europe/Kirov", "Europe/Kyiv", "Europe/Lisbon", "Europe/Ljubljana", "Europe/London", "Europe/Luxembourg", "Europe/Madrid", "Europe/Malta", "Europe/Mariehamn", "Europe/Minsk", "Europe/Monaco", "Europe/Moscow", "Europe/Oslo", "Europe/Paris", "Europe/Podgorica", "Europe/Prague", "Europe/Riga", "Europe/Rome", "Europe/Samara", "Europe/San_Marino", "Europe/Sarajevo", "Europe/Saratov", "Europe/Simferopol", "Europe/Skopje", "Europe/Sofia", "Europe/Stockholm", "Europe/Tallinn", "Europe/Tirane", "Europe/Ulyanovsk", "Europe/Vaduz", "Europe/Vatican", "Europe/Vienna", "Europe/Vilnius", "Europe/Volgograd", "Europe/Warsaw", "Europe/Zagreb", "Europe/Zurich", "GMT", "Indian/Antananarivo", "Indian/Chagos", "Indian/Christmas", "Indian/Cocos", "Indian/Comoro", "Indian/Kerguelen", "Indian/Mahe", "Indian/Maldives", "Indian/Mauritius", "Indian/Mayotte", "Indian/Reunion", "Pacific/Apia", "Pacific/Auckland", "Pacific/Bougainville", "Pacific/Chatham", "Pacific/Chuuk", "Pacific/Easter", "Pacific/Efate", "Pacific/Fakaofo", "Pacific/Fiji", "Pacific/Funafuti", "Pacific/Galapagos", "Pacific/Gambier", "Pacific/Guadalcanal", "Pacific/Guam", "Pacific/Honolulu", "Pacific/Kanton", "Pacific/Kiritimati", "Pacific/Kosrae", "Pacific/Kwajalein", "Pacific/Majuro", "Pacific/Marquesas", "Pacific/Midway", "Pacific/Nauru", "Pacific/Niue", "Pacific/Norfolk", "Pacific/Noumea", "Pacific/Pago_Pago", "Pacific/Palau", "Pacific/Pitcairn", "Pacific/Pohnpei", "Pacific/Port_Moresby", "Pacific/Rarotonga", "Pacific/Saipan", "Pacific/Tahiti", "Pacific/Tarawa", "Pacific/Tongatapu", "Pacific/Wake", "Pacific/Wallis", "US/Alaska", "US/Arizona", "US/Central", "US/Eastern", "US/Hawaii", "US/Mountain", "US/Pacific", "UTC"];
 export const triageStateGroupEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TriageStateGroupEnum"]> = ["triage"];
 export const triggerSourceEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TriggerSourceEnum"]> = ["event", "schedule", "manual"];
