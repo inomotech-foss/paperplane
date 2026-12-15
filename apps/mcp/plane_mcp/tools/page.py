@@ -7,6 +7,7 @@ here is project scoped.
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from typing import Any, Literal
 
@@ -29,6 +30,8 @@ from plane_mcp.toolkit import (
 
 NAME = "page"
 TITLE = "Pages"
+
+QUIZ_MANAGERS = "page owner, project admins and approvers only"
 
 ACTIONS = (
     Action("list", ("project_id",), ("cursor", "per_page"), read=True),
@@ -79,6 +82,22 @@ ACTIONS = (
         ("name", "label"),
         note="copies the page as it is now into a page under it that nobody can ever change",
     ),
+    Action("list_quizzes", ("project_id", "page_id"), read=True),
+    Action(
+        "quiz_attempts",
+        ("project_id",),
+        ("page_id", "block_id", "user_id", "since", "cursor", "per_page"),
+        read=True,
+        note="every attempt in the project you may see, newest first, narrowed by the optional filters",
+    ),
+    Action("quiz_status", ("project_id", "page_id", "block_id"), read=True, note=QUIZ_MANAGERS),
+    Action("quiz_key", ("project_id", "page_id", "block_id"), read=True, note=QUIZ_MANAGERS),
+    Action(
+        "set_quiz_key",
+        ("project_id", "page_id", "block_id"),
+        ("answers", "expected_users"),
+        note='answers is a JSON object {"<question data-id>": "<right option data-id>"}; ' + QUIZ_MANAGERS,
+    ),
 )
 
 FOOTER = (
@@ -108,7 +127,20 @@ FOOTER = (
     "legacy_* carry what the page recorded before (e.g. Confluence), as text. "
     "Approving, rejecting and baselining cannot be done here: decisions need a person in the Paperplane app, "
     "baselines a project admin in the app. "
-    "next_review_date is YYYY-MM-DD."
+    "next_review_date is YYYY-MM-DD.\n"
+    'Acknowledgement and quiz blocks are page content: <quiz-block-component pass-mark="8"><p>intro</p>'
+    "<quiz-question-component><p>question</p><quiz-option-component><p>option</p></quiz-option-component>"
+    "... (2 to 8 options)</quiz-question-component>...</quiz-block-component>. Without questions the block is "
+    "an acknowledgement (the paragraphs are what people confirm). Write it with create or update; the server "
+    "gives every block, question and option a data-id, so retrieve the page afterwards and use those ids. "
+    "set_quiz_key saves the answer key (answers, a JSON object: question data-id to the data-id of its right "
+    "option) and who "
+    "must take it (expected_users; empty means every project member); fields left out keep their value. The "
+    "key is not content: it needs no new approval and never appears in the page. People confirm and take "
+    "quizzes in the Paperplane app only, never here. list_quizzes lists a page's blocks; quiz_status lists "
+    "each expected person as current (confirmed or passed on the version in force, or on a revision the "
+    "approver marked editorial since), outdated (on an earlier version) or missing; quiz_attempts lists the "
+    "attempts with score and wrong questions, for a block or the whole project (since is an ISO date or time)."
 )
 
 # the latest approval events approval_status returns with the status
@@ -140,6 +172,11 @@ def register(mcp: FastMCP) -> None:
             "list_approvals",
             "set_review_date",
             "snapshot",
+            "list_quizzes",
+            "quiz_attempts",
+            "quiz_status",
+            "quiz_key",
+            "set_quiz_key",
         ],
         project_id: str = "",
         page_id: str = "",
@@ -162,6 +199,11 @@ def register(mcp: FastMCP) -> None:
         label: str = "",
         comment: str = "",
         next_review_date: str = "",
+        block_id: str = "",
+        answers: str = "",
+        expected_users: list[str] | None = None,
+        user_id: str = "",
+        since: str = "",
         cursor: str = "",
         per_page: int = 0,
     ) -> Page | dict[str, Any] | str | None:
@@ -184,6 +226,12 @@ def register(mcp: FastMCP) -> None:
                     f"{workspace_slug}/projects/{project_id}/page-approvals", params=page_params(cursor, per_page)
                 )
             )
+
+        # Quiz results and keys have no plane-sdk calls. There is deliberately no way to take a quiz or
+        # confirm: the API only records those from a person signed in to the app.
+        if action == "quiz_attempts":
+            params = page_params(cursor, per_page, page_id=page_id, block_id=block_id, user_id=user_id, since=since)
+            return envelope(client.pages._get(f"{workspace_slug}/projects/{project_id}/quiz-attempts", params=params))
 
         if action == "create":
             if error := needs(action, name=name, description_html=description_html):
@@ -264,6 +312,34 @@ def register(mcp: FastMCP) -> None:
         if action == "snapshot":
             body = {field: value for field, value in {"name": name, "label": label}.items() if value}
             return client.pages._post(f"{path}/snapshot", body)
+
+        if action == "list_quizzes":
+            return client.pages._get(f"{path}/quizzes")
+
+        if action in ("quiz_status", "quiz_key", "set_quiz_key"):
+            if not block_id:
+                return missing(action, "block_id")
+            quiz = f"{path}/quizzes/{block_id}"
+            if action == "quiz_status":
+                return client.pages._get(f"{quiz}/status")
+            if action == "quiz_key":
+                return client.pages._get(f"{quiz}/key", params={"history": "true"})
+            body: dict[str, Any] = {}
+            if answers:
+                try:
+                    parsed = json.loads(answers)
+                except ValueError:
+                    parsed = None
+                if not isinstance(parsed, dict) or not all(
+                    isinstance(key, str) and isinstance(value, str) for key, value in parsed.items()
+                ):
+                    return 'Error: answers must be a JSON object such as {"<question id>": "<option id>"}.'
+                body["answers"] = parsed
+            if expected_users is not None:
+                body["expected_users"] = expected_users
+            if not body:
+                return missing(action, "answers or expected_users")
+            return client.pages._patch(f"{quiz}/key", body)
 
         if action == "list_versions":
             return envelope(client.pages._get(f"{path}/versions", params=page_params(cursor, per_page)))

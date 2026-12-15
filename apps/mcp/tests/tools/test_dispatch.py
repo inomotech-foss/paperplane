@@ -38,6 +38,7 @@ SAMPLES: dict[str, object] = {
 CONDITIONAL: dict[tuple[str, str], dict[str, object]] = {
     # An update has to carry a field to change; page_id alone is refused.
     ("page", "update"): {"name": "Renamed"},
+    ("page", "set_quiz_key"): {"answers": '{"q1": "o2"}'},
     ("workitem_link", "update"): {"title": "Renamed"},
     ("cycle", "manage_workitems"): {"add_ids": "id-1"},
     ("module", "manage_workitems"): {"add_ids": "id-1"},

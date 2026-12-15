@@ -177,6 +177,7 @@ def test_agents_cannot_baseline_either(registered):
         "submit_for_review",
         "set_review_date",
         "snapshot",
+        "set_quiz_key",
     }
 
 
@@ -235,3 +236,65 @@ def test_snapshot_with_a_name(registered, spy):
     registered["page"].fn(action="snapshot", project_id="p", page_id="pg", name="Audit 2026-12")
 
     assert spy.recorder.only().kwargs["data"] == {"name": "Audit 2026-12"}
+
+
+# --- acknowledgement and quiz blocks ------------------------------------------
+
+
+def test_listing_the_quizzes_of_a_page(registered, spy):
+    registered["page"].fn(action="list_quizzes", project_id="p", page_id="pg")
+
+    call = spy.recorder.only()
+    assert call.method == "pages._get"
+    assert call.kwargs == {"endpoint": f"{PAGE}/quizzes"}
+
+
+def test_quiz_attempts_read_the_project_feed_with_filters(registered, spy):
+    registered["page"].fn(
+        action="quiz_attempts", project_id="p", page_id="pg", block_id="b", since="2027-01-01", per_page=20
+    )
+
+    call = spy.recorder.only()
+    assert call.kwargs == {
+        "endpoint": "acme/projects/p/quiz-attempts",
+        "params": {"per_page": 20, "page_id": "pg", "block_id": "b", "since": "2027-01-01"},
+    }
+
+
+def test_quiz_status_and_key(registered, spy):
+    registered["page"].fn(action="quiz_status", project_id="p", page_id="pg", block_id="b")
+    registered["page"].fn(action="quiz_key", project_id="p", page_id="pg", block_id="b")
+
+    calls = [(call.kwargs["endpoint"], call.kwargs.get("params")) for call in spy.recorder.calls]
+    assert calls == [(f"{PAGE}/quizzes/b/status", None), (f"{PAGE}/quizzes/b/key", {"history": "true"})]
+
+
+def test_setting_a_quiz_key_sends_only_what_is_given(registered, spy):
+    registered["page"].fn(action="set_quiz_key", project_id="p", page_id="pg", block_id="b", answers='{"q1": "o2"}')
+
+    call = spy.recorder.only()
+    assert call.method == "pages._patch"
+    assert call.kwargs == {"endpoint": f"{PAGE}/quizzes/b/key", "data": {"answers": {"q1": "o2"}}}
+
+
+def test_setting_a_quiz_key_with_nothing_makes_no_request(registered, spy):
+    result = registered["page"].fn(action="set_quiz_key", project_id="p", page_id="pg", block_id="b")
+
+    assert isinstance(result, str) and result.startswith("Error:")
+    assert spy.recorder.calls == []
+
+
+def test_agents_cannot_take_a_quiz_or_confirm(registered):
+    """Confirmations are evidence that a person read the page; only the app records them."""
+    from plane_mcp.tools.page import ACTIONS
+
+    names = {action.name for action in ACTIONS}
+    assert not names & {"take_quiz", "confirm", "acknowledge", "submit_quiz", "quiz_attempt"}
+    assert "only" in registered["page"].description and "app" in registered["page"].description
+
+
+def test_answers_that_are_not_a_json_object_make_no_request(registered, spy):
+    result = registered["page"].fn(action="set_quiz_key", project_id="p", page_id="pg", block_id="b", answers="[1]")
+
+    assert isinstance(result, str) and result.startswith("Error:")
+    assert spy.recorder.calls == []
