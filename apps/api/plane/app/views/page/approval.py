@@ -122,6 +122,7 @@ class PageApprovalApproveEndpoint(BaseAPIView):
                 project_id,
                 serializer.validated_data["comment"],
                 serializer.validated_data["next_review_date"],
+                editorial=serializer.validated_data["editorial"],
             )
         except ApprovalError as error:
             return refused(error)

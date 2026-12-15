@@ -63,6 +63,7 @@ from .page import Page, PageLabel, PageLog, ProjectPage, PageVersion, PageCommen
 from .oauth import ApplicationInstallation
 from .page_index import PageIndexEntry
 from .page_approval import PageApproval, PageApprovalEvent, PageApprover
+from .page_quiz import PageQuizAttempt, PageQuizKey
 from .project import (
     Project,
     ProjectBaseModel,

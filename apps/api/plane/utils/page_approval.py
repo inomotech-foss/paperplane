@@ -52,6 +52,7 @@ from plane.db.models import (
     PageApproval,
     PageApprovalEvent,
     PageApprover,
+    PageQuizAttempt,
     PageVersion,
     Project,
     ProjectMember,
@@ -143,12 +144,16 @@ def approval_for(page, project_id, *, for_update=False):
 
 
 def frozen_version_ids(page_id):
-    """Versions an approval refers to. Version tracking must leave them as they are."""
-    return set(
-        PageApprovalEvent.all_objects.filter(page_id=page_id, version__isnull=False).values_list(
-            "version_id", flat=True
-        )
+    """Versions an approval or a quiz attempt refers to. Version tracking must leave them as they are.
+
+    A confirmation or a quiz attempt names the version it was made on, so
+    that version must not change under it later.
+    """
+    approval_versions = PageApprovalEvent.all_objects.filter(page_id=page_id, version__isnull=False).values_list(
+        "version_id", flat=True
     )
+    attempt_versions = PageQuizAttempt.all_objects.filter(page_id=page_id).values_list("version_id", flat=True)
+    return set(approval_versions) | set(attempt_versions)
 
 
 def has_unapproved_changes(page, approval):
@@ -270,7 +275,7 @@ def decision_refusal(user, page, approval, project_id):
     return None
 
 
-def _snapshot(page, user):
+def snapshot_version(page, user):
     """A frozen copy of the page body and metadata as they are now."""
     return PageVersion.objects.create(
         page_id=page.id,
@@ -285,7 +290,18 @@ def _snapshot(page, user):
     )
 
 
-def _log(approval, action, user, *, version=None, comment="", revision=None, next_review_date=None, legacy=None):
+def _log(
+    approval,
+    action,
+    user,
+    *,
+    version=None,
+    comment="",
+    revision=None,
+    next_review_date=None,
+    legacy=None,
+    editorial=False,
+):
     legacy_fields = {}
     if legacy is not None:
         legacy_fields = {
@@ -304,6 +320,7 @@ def _log(approval, action, user, *, version=None, comment="", revision=None, nex
         comment=comment or "",
         revision=revision,
         next_review_date=next_review_date,
+        editorial=editorial,
         **legacy_fields,
     )
 
@@ -322,7 +339,7 @@ def submit(page, project_id, user, comment=""):
         # A baseline may be submitted unchanged: reviewing it is how it becomes approved.
         if approval.status == PageApproval.APPROVED and not has_unapproved_changes(page, approval):
             raise ApprovalError("NOTHING_TO_REVIEW", "The page has no changes since it was approved")
-        version = _snapshot(page, user)
+        version = snapshot_version(page, user)
         approval.status = PageApproval.IN_REVIEW
         approval.submitted_version = version
         approval.submitted_by_id = user.id
@@ -332,7 +349,13 @@ def submit(page, project_id, user, comment=""):
     return approval
 
 
-def approve(request, page, project_id, comment="", next_review_date=None):
+def approve(request, page, project_id, comment="", next_review_date=None, editorial=False):
+    """Put the version under review in force as the next revision.
+
+    `editorial` marks the revision an editorial change: confirmations of the
+    previous revision in acknowledgement and quiz blocks stay current
+    (plane.utils.page_quiz). It is recorded on the approved event only.
+    """
     require_enabled(project_id)
     user = request.user
     if not is_human_session(request):
@@ -376,6 +399,7 @@ def approve(request, page, project_id, comment="", next_review_date=None):
             comment=comment,
             revision=approval.revision,
             next_review_date=next_review_date,
+            editorial=editorial,
         )
     return approval
 
@@ -441,7 +465,7 @@ def baseline(page, project_id, user, *, legacy=None, next_review_date=None, comm
         if legacy is None:
             legacy = parse_document_status(page.description_html) or page_metadata.legacy_of(page.metadata)
         approval = approval_for(page, project_id, for_update=True)
-        version = _snapshot(page, user)
+        version = snapshot_version(page, user)
         approval.status = PageApproval.BASELINE
         approval.baseline_version = version
         approval.baselined_by_id = user.id
