@@ -21,6 +21,13 @@ async function extractPdfText(buffer: Buffer): Promise<string> {
   return result.pages.map((p) => p.text).join("\n");
 }
 
+const paragraph = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+const quizOption = (id: string, text: string) => ({
+  type: "quizOptionComponent",
+  attrs: { id },
+  content: [paragraph(text)],
+});
+
 describe("PDF Rendering Integration", () => {
   describe("renderPlaneDocToPdfBuffer", () => {
     it("should render empty document to valid PDF", async () => {
@@ -436,6 +443,45 @@ describe("PDF Rendering Integration", () => {
 
       expect(text).toContain("Included page");
       expect(text).toContain("Page list (tree)");
+    });
+
+    it("renders a quiz's questions and options with no answer marked", async () => {
+      const doc: TipTapDocument = {
+        type: "doc",
+        content: [
+          {
+            type: "quizBlockComponent",
+            attrs: { id: "b1", "pass-mark": 1 },
+            content: [
+              paragraph("Answer the question."),
+              {
+                type: "quizQuestionComponent",
+                attrs: { id: "q1" },
+                content: [
+                  paragraph("Where may passwords be shared?"),
+                  quizOption("o1", "By e-mail"),
+                  quizOption("o2", "Only through 1Password"),
+                ],
+              },
+            ],
+          },
+          { type: "quizBlockComponent", attrs: { id: "b2" }, content: [paragraph("I have read this policy.")] },
+          { type: "query-block-component", attrs: { kind: "acknowledgement-report" } },
+        ],
+      };
+
+      const text = await extractPdfText(await renderPlaneDocToPdfBuffer(doc));
+
+      expect(text).toContain("Quiz, pass mark 1 of 1");
+      expect(text).toContain("1.");
+      expect(text).toContain("Where may passwords be shared?");
+      expect(text).toContain("By e-mail");
+      expect(text).toContain("Only through 1Password");
+      expect(text).toContain("Acknowledgement");
+      expect(text).toContain("I have read this policy.");
+      expect(text).toContain("Acknowledgement report");
+      // the renderer has no key, so nothing can mark the right option
+      expect(text).not.toMatch(/correct|✓|✔/i);
     });
   });
 

@@ -200,7 +200,7 @@ export const pdfStyles = StyleSheet.create({
     borderRightWidth: 1,
     borderRightColor: BORDER_COLORS.subtle1,
     flex: 1,
-    fontWeight: "bold",
+    fontWeight: 600,
   },
   horizontalRule: {
     borderBottomWidth: 1,
@@ -219,6 +219,26 @@ export const pdfStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: BORDER_COLORS.subtle,
     borderStyle: "dashed",
+  },
+  quizTitle: {
+    fontWeight: 600,
+    marginBottom: 6,
+  },
+  quizQuestion: {
+    marginTop: 6,
+  },
+  quizQuestionText: {
+    flexDirection: "row",
+  },
+  quizNumber: {
+    width: 18,
+  },
+  quizOption: {
+    flexDirection: "row",
+    marginLeft: 18,
+  },
+  quizMarker: {
+    width: 14,
   },
   column: {
     flexDirection: "column",
@@ -271,7 +291,7 @@ export const pdfStyles = StyleSheet.create({
     textDecoration: "underline",
   },
   bold: {
-    fontWeight: "bold",
+    fontWeight: 600,
   },
   italic: {
     fontStyle: "italic",
