@@ -12,7 +12,7 @@ import { Button } from "@makeplane/propel/components/button";
 import { Field } from "@makeplane/propel/components/field";
 import { Input, InputGroup } from "@makeplane/propel/components/input";
 import { setToast } from "@plane/blocks/toast";
-import type { TQuizBlockHandlerProps } from "@plane/editor";
+import type { TQuizBlockHandlerProps, TQuizBlockKind } from "@plane/editor";
 import { useTranslation } from "@plane/i18n";
 import { ApiError } from "@plane/services";
 import { renderFormattedDate } from "@plane/utils";
@@ -238,31 +238,11 @@ function panelPendingKey(args: { hasIds: boolean; isNotSaved: boolean; error: un
 }
 
 /**
- * The panel under an acknowledgement or quiz block: confirm or take the quiz, the reader's result,
- * and for quiz managers the answer key, the expected people and everyone's results.
+ * The reader's state of a block. A block only in the live document is refused until the live
+ * server stores the page; that comes back as null rather than an error, since SWR stops refreshing
+ * on an error, and is asked again every few seconds until the block is there.
  */
-export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlockProps) {
-  const { blockId, kind, passMark, questions, editable, setPassMark, addQuestion, page, versionId } = props;
-  const { workspaceSlug } = useParams();
-  const { t } = useTranslation();
-  const approval = usePageApproval(page);
-  // states
-  const [isTaking, setIsTaking] = useState(false);
-  const [isKeyOpen, setIsKeyOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  // derived values
-  const slug = workspaceSlug?.toString();
-  const projectId = page.project_ids?.[0];
-  const pageId = page.id;
-  const ids: TBlockIds | undefined =
-    slug && projectId && pageId && blockId ? { slug, projectId, pageId, blockId } : undefined;
-  const isApprovalKnown = !!versionId || !!approval.status || approval.loadFailed;
-  const context = quizPanelContext(approval.isEnabled, versionId);
-  const total = questions.length;
-
-  // A block only in the live document is refused until the live server stores the page. That
-  // comes back as null rather than an error, since SWR stops refreshing on an error, and is asked
-  // again every few seconds until the block is there.
+function useQuizState(ids: TBlockIds | undefined) {
   const { data, error, mutate } = useSWR<TPageQuizState | null, unknown>(
     ids ? quizStateKey(ids.pageId, ids.blockId) : null,
     ids
@@ -274,26 +254,25 @@ export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlo
       : null,
     { revalidateOnFocus: false, refreshInterval: (latest) => (latest === null ? 5000 : 0) }
   );
-  const state = data ?? undefined;
-  // With approvals off, or nothing approved yet, readers take the draft itself.
-  const hasVersionInForce = approval.isEnabled && !!(versionId ?? state?.version_id);
-
   // a new attempt changes the reader's state and, for managers, everyone's results
   const refresh = async () => {
     if (!ids) return;
     await Promise.all([mutate(), globalMutate(quizStatusKey(ids.pageId, ids.blockId))]);
   };
+  return { data, error, mutate, refresh };
+}
 
-  const handleConfirm = async () => {
+/** Records the reader's confirmation of an acknowledgement against the version they read. */
+function useConfirm(ids: TBlockIds | undefined, versionId: string | null, onDone: () => Promise<void>) {
+  const { t } = useTranslation();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const confirm = async () => {
     if (!ids) return;
     setIsSubmitting(true);
     try {
-      await service.submitAttempt(ids.slug, ids.projectId, ids.pageId, ids.blockId, {
-        versionId: versionId ?? state?.version_id ?? null,
-        answers: {},
-      });
+      await service.submitAttempt(ids.slug, ids.projectId, ids.pageId, ids.blockId, { versionId, answers: {} });
       setToast({ type: "success", title: t("page_quiz_block.confirmed_toast") });
-      await refresh();
+      await onDone();
     } catch (submitError) {
       setToast({
         type: "error",
@@ -304,6 +283,56 @@ export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlo
       setIsSubmitting(false);
     }
   };
+  return { confirm, isSubmitting };
+}
+
+/** The block's kind and pass mark, and for managers the way into the key and the expected people. */
+function PanelHeader(props: { kind: TQuizBlockKind; heading: string; canManage: boolean; onManage: () => void }) {
+  const { kind, heading, canManage, onManage } = props;
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span className="text-12 font-medium tracking-wide text-tertiary uppercase">{heading}</span>
+      {canManage && (
+        <Button
+          variant="ghost"
+          size="sm"
+          stretch="auto"
+          label={kind === "quiz" ? t("page_quiz_block.manage.key") : t("page_quiz_block.manage.people")}
+          onClick={onManage}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The panel under an acknowledgement or quiz block: confirm or take the quiz, the reader's result,
+ * and for quiz managers the answer key, the expected people and everyone's results.
+ */
+export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlockProps) {
+  const { blockId, kind, passMark, questions, editable, setPassMark, addQuestion, page, versionId } = props;
+  const { workspaceSlug } = useParams();
+  const { t } = useTranslation();
+  const approval = usePageApproval(page);
+  // states
+  const [isTaking, setIsTaking] = useState(false);
+  const [isKeyOpen, setIsKeyOpen] = useState(false);
+  // derived values
+  const slug = workspaceSlug?.toString();
+  const projectId = page.project_ids?.[0];
+  const pageId = page.id;
+  const ids: TBlockIds | undefined =
+    slug && projectId && pageId && blockId ? { slug, projectId, pageId, blockId } : undefined;
+  const isApprovalKnown = !!versionId || !!approval.status || approval.loadFailed;
+  const context = quizPanelContext(approval.isEnabled, versionId);
+  const total = questions.length;
+
+  const { data, error, mutate, refresh } = useQuizState(ids);
+  const state = data ?? undefined;
+  // With approvals off, or nothing approved yet, readers take the draft itself.
+  const hasVersionInForce = approval.isEnabled && !!(versionId ?? state?.version_id);
+  const { confirm, isSubmitting } = useConfirm(ids, versionId ?? state?.version_id ?? null, refresh);
 
   const pendingKey = panelPendingKey({ hasIds: !!ids, isNotSaved: data === null, error, isApprovalKnown });
   const heading =
@@ -313,18 +342,12 @@ export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlo
 
   return (
     <div className="space-y-3 text-13">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-12 font-medium tracking-wide text-tertiary uppercase">{heading}</span>
-        {state?.can_manage && ids && (
-          <Button
-            variant="ghost"
-            size="sm"
-            stretch="auto"
-            label={kind === "quiz" ? t("page_quiz_block.manage.key") : t("page_quiz_block.manage.people")}
-            onClick={() => setIsKeyOpen(true)}
-          />
-        )}
-      </div>
+      <PanelHeader
+        kind={kind}
+        heading={heading}
+        canManage={!!(state?.can_manage && ids)}
+        onManage={() => setIsKeyOpen(true)}
+      />
       {editable && (
         <AuthorControls
           kind={kind}
@@ -343,7 +366,7 @@ export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlo
             context={context}
             questions={questions}
             isSubmitting={isSubmitting}
-            onConfirm={() => void handleConfirm()}
+            onConfirm={() => void confirm()}
             onTake={() => setIsTaking(true)}
             onViewInForce={() => approval.setViewMode("approved")}
           />
