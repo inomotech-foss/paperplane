@@ -26,7 +26,7 @@ import { ApiError } from "@plane/services";
 import { PageQuizService } from "@/services/page";
 import type { TPageQuizAnswers, TPageQuizAttempt } from "@/services/page";
 // store
-import { unansweredCount } from "@/store/pages/page-quiz";
+import { numberQuestions, unansweredCount } from "@/store/pages/page-quiz";
 
 const service = new PageQuizService();
 
@@ -113,15 +113,15 @@ const TakeForm = observer(function TakeForm(props: TFormProps) {
                     })}
               </output>
             )}
-            {questions.map((question, index) => {
-              const label = `${index + 1}. ${question.text || t("page_quiz_block.untitled_question")}`;
+            {numberQuestions(questions).map(({ question, number, key }) => {
+              const label = `${number}. ${question.text || t("page_quiz_block.untitled_question")}`;
               const isWrong = !!question.id && wrong.has(question.id);
               return (
-                <div key={question.id ?? index} className="space-y-1">
+                <div key={key} className="space-y-1">
                   <RadioGroupField
                     label={label}
                     error={isWrong ? t("page_quiz_block.result.wrong") : undefined}
-                    name={question.id ?? `question-${index}`}
+                    name={`question-${key}`}
                     size="md"
                     density="compact"
                     disabled={!question.id || !!result}

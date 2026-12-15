@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { TPageQuizState, TPageQuizStatusRow } from "@/services/page";
 import {
+  numberQuestions,
   blockedMessageKey,
   effectivePassMark,
   mergeKeyAnswers,
@@ -181,5 +182,14 @@ describe("status", () => {
   it("has a message for every refusal, and a fallback", () => {
     expect(blockedMessageKey("KEY_INCOMPLETE")).toBe("page_quiz_block.blocked.key_incomplete");
     expect(blockedMessageKey("SOMETHING_NEW")).toBe("page_quiz_block.blocked.unknown");
+  });
+});
+
+describe("numberQuestions", () => {
+  it("numbers questions by position and keys them by id, or by position while they have none", () => {
+    expect(numberQuestions([{ id: "q1" }, { id: null }])).toEqual([
+      { question: { id: "q1" }, number: 1, key: "q1" },
+      { question: { id: null }, number: 2, key: "unsaved-2" },
+    ]);
   });
 });

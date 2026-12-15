@@ -37,7 +37,13 @@ import { useMember } from "@/hooks/store/use-member";
 import { PageQuizService } from "@/services/page";
 import type { TPageQuizAnswers, TPageQuizKeyState } from "@/services/page";
 // store
-import { mergeKeyAnswers, quizKeyKey, quizStatusKey, uncoveredQuestions } from "@/store/pages/page-quiz";
+import {
+  mergeKeyAnswers,
+  numberQuestions,
+  quizKeyKey,
+  quizStatusKey,
+  uncoveredQuestions,
+} from "@/store/pages/page-quiz";
 
 const service = new PageQuizService();
 
@@ -137,14 +143,14 @@ const KeyForm = observer(function KeyForm(props: TFormProps) {
               {hasVersionInForce && keyState.key_complete === false && (
                 <p className="text-12 text-warning-primary">{t("page_quiz_block.key.in_force_incomplete")}</p>
               )}
-              {questions.map((question, index) => {
-                const label = `${index + 1}. ${question.text || t("page_quiz_block.untitled_question")}`;
+              {numberQuestions(questions).map(({ question, number, key }) => {
+                const label = `${number}. ${question.text || t("page_quiz_block.untitled_question")}`;
                 const id = question.id;
                 return (
-                  <div key={id ?? index} className="space-y-1">
+                  <div key={key} className="space-y-1">
                     <RadioGroupField
                       label={label}
-                      name={`key-${id ?? index}`}
+                      name={`key-${key}`}
                       size="md"
                       density="compact"
                       disabled={!id}

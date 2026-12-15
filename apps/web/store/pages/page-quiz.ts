@@ -94,6 +94,19 @@ export const questionNumbers = (questions: Pick<TQuizBlockQuestion, "id">[], ids
   return questions.flatMap((question, index) => (question.id && wanted.has(question.id) ? [index + 1] : []));
 };
 
+export type TNumberedQuestion<T> = { question: T; number: number; key: string };
+
+/**
+ * Questions with their number on screen and a React key: the question's id, or its position while
+ * it has none yet (just added, not stored), since there is nothing else to tell it apart.
+ */
+export const numberQuestions = <T extends Pick<TQuizBlockQuestion, "id">>(questions: T[]): TNumberedQuestion<T>[] =>
+  questions.map((question, position) => ({
+    question,
+    number: position + 1,
+    key: question.id ?? `unsaved-${position + 1}`,
+  }));
+
 /** Questions the reader has not answered yet. */
 export const unansweredCount = (questions: Pick<TQuizBlockQuestion, "id">[], answers: TPageQuizAnswers) =>
   questions.filter((question) => !question.id || !answers[question.id]).length;

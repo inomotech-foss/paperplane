@@ -100,18 +100,16 @@ type TReaderProps = {
   isSubmitting: boolean;
 };
 
-/** The reader's own standing and what they can do next. */
-function ReaderSection(props: TReaderProps) {
-  const { state, context, questions, onConfirm, onTake, onViewInForce, isSubmitting } = props;
+type TReaderActionProps = Omit<TReaderProps, "questions">;
+
+/** What the reader can do next: a disabled preview, the reason they cannot, take, or confirm. */
+function ReaderAction(props: TReaderActionProps) {
+  const { state, context, onConfirm, onTake, onViewInForce, isSubmitting } = props;
   const { t } = useTranslation();
-  const message = readerMessage(state, formatDate);
-  const last = state.my_last_attempt;
-  const wrong = last && !last.passed && !isCurrent(state) ? questionNumbers(questions, last.wrong) : [];
   const isQuiz = state.kind === "quiz";
 
-  let action: React.ReactNode = null;
   if (context === "preview") {
-    action = (
+    return (
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="primary"
@@ -130,30 +128,42 @@ function ReaderSection(props: TReaderProps) {
         />
       </div>
     );
-  } else if (!state.can_take) {
-    action = <p className="text-12 text-tertiary">{t(blockedMessageKey(state.take_blocked_reason))}</p>;
-  } else if (isQuiz) {
-    action = (
+  }
+  if (!state.can_take) {
+    return <p className="text-12 text-tertiary">{t(blockedMessageKey(state.take_blocked_reason))}</p>;
+  }
+  if (isQuiz) {
+    const hasTried = isCurrent(state) || !!state.my_last_attempt;
+    return (
       <Button
         variant={isCurrent(state) ? "secondary" : "primary"}
         size="sm"
         stretch="auto"
-        label={isCurrent(state) || last ? t("page_quiz_block.take_again") : t("page_quiz_block.take")}
+        label={hasTried ? t("page_quiz_block.take_again") : t("page_quiz_block.take")}
         onClick={onTake}
       />
     );
-  } else if (!isCurrent(state)) {
-    action = (
-      <Button
-        variant="primary"
-        size="sm"
-        stretch="auto"
-        loading={isSubmitting}
-        label={t("page_quiz_block.confirm")}
-        onClick={onConfirm}
-      />
-    );
   }
+  if (isCurrent(state)) return null;
+  return (
+    <Button
+      variant="primary"
+      size="sm"
+      stretch="auto"
+      loading={isSubmitting}
+      label={t("page_quiz_block.confirm")}
+      onClick={onConfirm}
+    />
+  );
+}
+
+/** The reader's own standing and what they can do next. */
+function ReaderSection(props: TReaderProps) {
+  const { state, questions, ...actionProps } = props;
+  const { t } = useTranslation();
+  const message = readerMessage(state, formatDate);
+  const last = state.my_last_attempt;
+  const wrong = last && !last.passed && !isCurrent(state) ? questionNumbers(questions, last.wrong) : [];
 
   return (
     <div className="space-y-2">
@@ -167,9 +177,64 @@ function ReaderSection(props: TReaderProps) {
           {t("page_quiz_block.reader.wrong_questions", { count: wrong.length, numbers: wrong.join(", ") })}
         </p>
       )}
-      {action}
+      <ReaderAction state={state} {...actionProps} />
     </div>
   );
+}
+
+/** The author's controls while editing: the pass mark of a quiz, and another question. */
+function AuthorControls(
+  props: Pick<TPageQuizBlockProps, "kind" | "passMark" | "setPassMark" | "addQuestion"> & {
+    total: number;
+  }
+) {
+  const { kind, passMark, total, setPassMark, addQuestion } = props;
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {kind === "quiz" && (
+        // remounted when the attribute changes elsewhere, e.g. by a collaborator
+        <PassMarkField key={passMark ?? "none"} passMark={passMark} total={total} onChange={setPassMark} />
+      )}
+      <Button
+        variant="secondary"
+        size="sm"
+        stretch="auto"
+        label={t("page_quiz_block.add_question")}
+        onClick={addQuestion}
+      />
+    </div>
+  );
+}
+
+type TBlockIds = { slug: string; projectId: string; pageId: string; blockId: string };
+
+/** For quiz managers: whether the key covers what readers take, and everyone's results. */
+function ManagerSection(props: { ids: TBlockIds; state: TPageQuizState; showKeyWarning: boolean }) {
+  const { ids, state, showKeyWarning } = props;
+  const { t } = useTranslation();
+  return (
+    <>
+      {showKeyWarning && state.key_complete === false && (
+        <p className="text-12 text-warning-primary">{t("page_quiz_block.manage.key_incomplete")}</p>
+      )}
+      <PageQuizResults
+        workspaceSlug={ids.slug}
+        projectId={ids.projectId}
+        pageId={ids.pageId}
+        blockId={ids.blockId}
+        kind={state.kind}
+      />
+    </>
+  );
+}
+
+/** Why the panel cannot show the reader's state yet, or undefined once it can. */
+function panelPendingKey(args: { hasIds: boolean; isNotSaved: boolean; error: unknown; isApprovalKnown: boolean }) {
+  if (!args.hasIds || args.isNotSaved) return "page_quiz_block.not_saved";
+  if (args.error) return "page_quiz_block.error";
+  if (!args.isApprovalKnown) return "page_quiz_block.loading";
+  return undefined;
 }
 
 /**
@@ -189,7 +254,8 @@ export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlo
   const slug = workspaceSlug?.toString();
   const projectId = page.project_ids?.[0];
   const pageId = page.id;
-  const ids = slug && projectId && pageId && blockId ? { slug, projectId, pageId, blockId } : undefined;
+  const ids: TBlockIds | undefined =
+    slug && projectId && pageId && blockId ? { slug, projectId, pageId, blockId } : undefined;
   const isApprovalKnown = !!versionId || !!approval.status || approval.loadFailed;
   const context = quizPanelContext(approval.isEnabled, versionId);
   const total = questions.length;
@@ -239,7 +305,7 @@ export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlo
     }
   };
 
-  const isNotSaved = data === null;
+  const pendingKey = panelPendingKey({ hasIds: !!ids, isNotSaved: data === null, error, isApprovalKnown });
   const heading =
     kind === "quiz"
       ? t("page_quiz_block.quiz_heading", { passMark: effectivePassMark(passMark, total), total })
@@ -260,26 +326,16 @@ export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlo
         )}
       </div>
       {editable && (
-        <div className="flex flex-wrap items-center gap-3">
-          {kind === "quiz" && (
-            // remounted when the attribute changes elsewhere, e.g. by a collaborator
-            <PassMarkField key={passMark ?? "none"} passMark={passMark} total={total} onChange={setPassMark} />
-          )}
-          <Button
-            variant="secondary"
-            size="sm"
-            stretch="auto"
-            label={t("page_quiz_block.add_question")}
-            onClick={addQuestion}
-          />
-        </div>
+        <AuthorControls
+          kind={kind}
+          passMark={passMark}
+          total={total}
+          setPassMark={setPassMark}
+          addQuestion={addQuestion}
+        />
       )}
-      {!ids || isNotSaved ? (
-        <p className="text-12 text-tertiary">{t("page_quiz_block.not_saved")}</p>
-      ) : error ? (
-        <p className="text-12 text-tertiary">{t("page_quiz_block.error")}</p>
-      ) : !state || !isApprovalKnown ? (
-        <p className="text-12 text-tertiary">{t("page_quiz_block.loading")}</p>
+      {pendingKey || !ids || !state ? (
+        <p className="text-12 text-tertiary">{t(pendingKey ?? "page_quiz_block.loading")}</p>
       ) : (
         <>
           <ReaderSection
@@ -291,16 +347,12 @@ export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlo
             onTake={() => setIsTaking(true)}
             onViewInForce={() => approval.setViewMode("approved")}
           />
-          {state.can_manage && (hasVersionInForce || !approval.isEnabled) && state.key_complete === false && (
-            <p className="text-12 text-warning-primary">{t("page_quiz_block.manage.key_incomplete")}</p>
-          )}
           {state.can_manage && (
-            <PageQuizResults
-              workspaceSlug={ids.slug}
-              projectId={ids.projectId}
-              pageId={ids.pageId}
-              blockId={ids.blockId}
-              kind={state.kind}
+            <ManagerSection
+              ids={ids}
+              state={state}
+              // with approvals on and nothing in force yet, readers take nothing the key could miss
+              showKeyWarning={hasVersionInForce || !approval.isEnabled}
             />
           )}
         </>
