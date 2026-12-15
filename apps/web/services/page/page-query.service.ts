@@ -61,6 +61,7 @@ const KINDS: readonly TKind[] = [
   "page-properties",
   "task-report",
   "decision-report",
+  "acknowledgement-report",
 ];
 const SORTS: readonly NonNullable<TQuery["sort"]>[] = ["title", "modified", "created"];
 const STATUSES: readonly NonNullable<TQuery["status"]>[] = ["complete", "incomplete"];
@@ -122,6 +123,11 @@ export class PageQueryService {
   async queryReport(workspaceSlug: string, params: TPageQueryParams): Promise<TPageQueryReportItem[]> {
     const rows = await this.rows(workspaceSlug, params);
     return rows.flatMap((row) => ("value" in row ? [row] : []));
+  }
+
+  async queryAcknowledgements(workspaceSlug: string, params: TPageQueryParams): Promise<TPageQueryAcknowledgement[]> {
+    const rows = await this.rows(workspaceSlug, params);
+    return rows.flatMap((row) => ("block_id" in row ? [row] : []));
   }
 
   async queryContributors(workspaceSlug: string, params: TPageQueryParams): Promise<TPageQueryContributor[]> {
