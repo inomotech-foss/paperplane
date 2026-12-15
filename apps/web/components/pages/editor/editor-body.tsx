@@ -19,6 +19,7 @@ import type {
   TEmbedRenderProps,
   TFileHandler,
   TQueryBlockHandlerProps,
+  TQuizBlockHandlerProps,
   TRealtimeConfig,
   TServerHandler,
   TWorkItemEmbedHandlerProps,
@@ -50,6 +51,7 @@ import { isSyncTimeout } from "@/lib/collaboration-stage";
 import type { TPageInstance } from "@/store/pages/base-page";
 // local imports
 import { PageContentLoader } from "../loaders/page-content-loader";
+import { PageQuizBlock } from "../quiz";
 import { PageAttachmentsBlock } from "./attachments-block";
 import { PageChildPagesBlock } from "./child-pages-block";
 import { PageQueryBlock } from "./query-block";
@@ -207,6 +209,13 @@ export const PageEditorBody = observer(function PageEditorBody(props: Props) {
       ),
     }),
     [page, storeType]
+  );
+  // On the draft: attempts are recorded only when approvals are off, otherwise it is a preview.
+  const quizBlockHandler = useMemo(
+    () => ({
+      renderComponent: (blockProps: TQuizBlockHandlerProps) => <PageQuizBlock {...blockProps} page={page} />,
+    }),
+    [page]
   );
   const embedHandler = useMemo(
     () => ({
@@ -371,6 +380,7 @@ export const PageEditorBody = observer(function PageEditorBody(props: Props) {
             embedHandler={embedHandler}
             pageAttachmentsHandler={pageAttachmentsHandler}
             queryBlockHandler={queryBlockHandler}
+            quizBlockHandler={quizBlockHandler}
             workItemEmbedHandler={workItemEmbedHandler}
             mentionHandler={{
               searchCallback: async (query) => {

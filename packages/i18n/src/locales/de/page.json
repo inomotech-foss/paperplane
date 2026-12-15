@@ -195,7 +195,8 @@
       "search": "Keine Seiten entsprechen Ihrer Suche",
       "labels": "Noch keine Labels in Verwendung",
       "tasks": "Noch keine Aufgaben",
-      "decisions": "Noch keine Entscheidungen erfasst"
+      "decisions": "Noch keine Entscheidungen erfasst",
+      "acknowledgements": "Noch keine Bestätigungen erwartet"
     },
     "unknown_user": "Unbekannter Benutzer",
     "page_count": "{count, plural, one {# Seite} other {# Seiten}}",
@@ -237,5 +238,99 @@
       "has_approval_history": "Hat Freigabeverlauf",
       "locked": "Gesperrt"
     }
+  },
+  "page_quiz_block": {
+    "acknowledgement_heading": "Kenntnisnahme",
+    "quiz_heading": "Quiz · bestanden ab {passMark} von {total}",
+    "pass_mark": "Bestehensgrenze",
+    "pass_mark_of": "von {total}",
+    "add_question": "Frage hinzufügen",
+    "loading": "Wird geladen",
+    "error": "Dieser Block konnte nicht geladen werden",
+    "not_saved": "Bestätigungen sind möglich, sobald die Seite gespeichert ist.",
+    "confirm": "Ich bestätige",
+    "take": "Quiz starten",
+    "take_again": "Erneut versuchen",
+    "preview": "Vorschau. Versuche werden für die gültige Version erfasst.",
+    "view_in_force": "Gültige Version ansehen",
+    "confirmed_toast": "Ihre Bestätigung wurde erfasst.",
+    "submit_failed": "Ihre Antworten konnten nicht erfasst werden.",
+    "untitled_question": "Frage ohne Text",
+    "untitled_option": "Antwort {number}",
+    "unanswered": "{count, plural, one {# Frage unbeantwortet} other {# Fragen unbeantwortet}}",
+    "submit": "Antworten absenden",
+    "try_again": "Erneut versuchen",
+    "blocked": {
+      "version_not_in_force": "Noch ist keine Version gültig. Bestätigungen sind möglich, sobald die Seite freigegeben ist.",
+      "not_in_version": "Dieser Block ist noch nicht in der gültigen Version.",
+      "key_incomplete": "Das Quiz ist verfügbar, sobald ein Quiz-Verantwortlicher den Lösungsschlüssel festgelegt hat.",
+      "page_frozen": "Diese Seite ist ein Snapshot. Bitte auf der Quellseite bestätigen.",
+      "page_archived": "Diese Seite ist archiviert und nimmt keine Bestätigungen an.",
+      "human_session_required": "Bestätigungen erfordern eine in Paperplane angemeldete Person.",
+      "not_a_participant": "Nur Projektmitglieder können bestätigen oder ein Quiz ablegen.",
+      "unknown": "Sie können das gerade nicht bestätigen."
+    },
+    "reader": {
+      "confirmed": "Sie haben dies am {date} bestätigt.",
+      "confirmed_revision": "Sie haben Revision {revision} am {date} bestätigt.",
+      "passed": "Sie haben am {date} mit {score} von {total} bestanden.",
+      "passed_revision": "Sie haben Revision {revision} am {date} mit {score} von {total} bestanden.",
+      "outdated_confirm": "Sie haben eine frühere Version dieser Seite bestätigt. Bitte bestätigen Sie erneut.",
+      "outdated_confirm_revision": "Sie haben Revision {old} bestätigt; diese Seite ist jetzt Revision {current}. Bitte bestätigen Sie erneut.",
+      "outdated_quiz": "Sie haben eine frühere Version dieser Seite bestanden. Bitte legen Sie das Quiz erneut ab.",
+      "outdated_quiz_revision": "Sie haben Revision {old} bestanden; diese Seite ist jetzt Revision {current}. Bitte legen Sie das Quiz erneut ab.",
+      "not_passed": "Nicht bestanden, {score} von {total}. Versuchen Sie es erneut.",
+      "wrong_questions": "{count, plural, one {Frage {numbers} wurde falsch beantwortet.} other {Fragen {numbers} wurden falsch beantwortet.}}"
+    },
+    "result": {
+      "passed": "Bestanden mit {score} von {total}.",
+      "failed": "Nicht bestanden: {score} von {total}, {passMark} erforderlich. Die als falsch markierten Fragen bitte noch einmal ansehen.",
+      "wrong": "Falsch"
+    },
+    "status": {
+      "current": "Aktuell",
+      "outdated": "Veraltet",
+      "missing": "Fehlt"
+    },
+    "manage": {
+      "key": "Lösungsschlüssel",
+      "people": "Erwartete Personen",
+      "key_incomplete": "Der Lösungsschlüssel deckt nicht alle Fragen der Version ab, die Leser ablegen."
+    },
+    "results": {
+      "summary": "{current} aktuell, {outdated} veraltet, {missing} fehlen",
+      "show": "Ergebnisse anzeigen",
+      "hide": "Ergebnisse ausblenden",
+      "empty": "Noch wird niemand zur Bestätigung erwartet.",
+      "error": "Die Ergebnisse konnten nicht geladen werden",
+      "person": "Person",
+      "status": "Status",
+      "confirmed_at": "Bestätigt",
+      "first_passed_at": "Erstmals bestanden",
+      "best_score": "Bestes Ergebnis",
+      "attempts": "Versuche",
+      "last_attempt_at": "Letzter Versuch",
+      "inactive": "inaktiv",
+      "revision": "Rev. {revision}"
+    },
+    "key": {
+      "description": "Nicht Teil der Seite. Nur Seiteninhaber, Projektadmins und Freigebende sehen ihn, und jedes Speichern ist eine neue Revision.",
+      "revision": "Revision {revision}, gespeichert am {date} von {name}",
+      "no_revision": "Noch nicht festgelegt",
+      "people": "Erwartete Personen",
+      "people_placeholder": "Alle Projektmitglieder",
+      "people_hint": "Leer lassen, um alle Projektmitglieder zu erwarten.",
+      "draft_incomplete": "Der Schlüssel deckt nicht alle Fragen des Entwurfs ab.",
+      "in_force_incomplete": "Der Schlüssel deckt nicht alle Fragen der gültigen Version ab.",
+      "not_saved": "Diese Antwort kann festgelegt werden, sobald die Seite gespeichert ist.",
+      "uncovered": "{count, plural, one {Frage {numbers} hat keine Antwort} other {Fragen {numbers} haben keine Antwort}}",
+      "saved": "Einstellungen gespeichert.",
+      "save_failed": "Die Einstellungen konnten nicht gespeichert werden.",
+      "load_failed": "Die Einstellungen konnten nicht geladen werden."
+    }
+  },
+  "page_approval_editorial": {
+    "label": "Redaktionelle Änderung, Bestätigungen bleiben gültig",
+    "description": "Bestätigungen und bestandene Quizze der vorherigen Revision bleiben aktuell."
   }
 }

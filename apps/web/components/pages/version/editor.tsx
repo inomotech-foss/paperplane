@@ -7,7 +7,7 @@
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 // plane imports
-import type { TDisplayConfig } from "@plane/editor";
+import type { TDisplayConfig, TQuizBlockHandler } from "@plane/editor";
 import type { JSONContent, TPageVersion } from "@plane/types";
 import { isJSONContentEmpty } from "@plane/utils";
 // components
@@ -26,10 +26,12 @@ export type TVersionEditorProps = {
   diffContent?: JSONContent | null;
   versionDetails: TPageVersion | undefined;
   storeType: EPageStoreType;
+  /** Only the version in force passes one: elsewhere a quiz shows its questions without a panel. */
+  quizBlockHandler?: TQuizBlockHandler;
 };
 
 export const PagesVersionEditor = observer(function PagesVersionEditor(props: TVersionEditorProps) {
-  const { activeVersion, diffContent, versionDetails } = props;
+  const { activeVersion, diffContent, quizBlockHandler, versionDetails } = props;
   // params
   const { workspaceSlug, projectId } = useParams();
   // store hooks
@@ -71,6 +73,7 @@ export const PagesVersionEditor = observer(function PagesVersionEditor(props: TV
       projectId={projectId?.toString()}
       workspaceId={workspaceDetails?.id ?? ""}
       workspaceSlug={workspaceSlug?.toString() ?? ""}
+      quizBlockHandler={quizBlockHandler}
     />
   );
 });
