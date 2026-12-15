@@ -58,9 +58,23 @@ describe("PageApprovalStore", () => {
     expect(service.approve).toHaveBeenCalledWith("acme", "project", "page", {
       comment: "Fine",
       next_review_date: "2027-01-01",
+      editorial: false,
     });
     expect(store.status?.revision).toBe(2);
     expect(store.events).toHaveLength(1);
+  });
+
+  it("passes an editorial approval on, so confirmations carry over", async () => {
+    service.approve.mockResolvedValue(status({ revision: 3 }));
+    const store = new PageApprovalStore("acme", "project", "page");
+
+    await store.approve("Typo", null, true);
+
+    expect(service.approve).toHaveBeenCalledWith("acme", "project", "page", {
+      comment: "Typo",
+      next_review_date: null,
+      editorial: true,
+    });
   });
 
   it("switches between the approved version and the draft", async () => {

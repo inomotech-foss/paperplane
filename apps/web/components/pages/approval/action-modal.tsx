@@ -8,6 +8,7 @@ import { observer } from "mobx-react";
 import { useRouter } from "next/navigation";
 // plane imports
 import { Button } from "@makeplane/propel/components/button";
+import { Checkbox } from "@makeplane/propel/components/checkbox";
 import {
   Dialog,
   DialogActions,
@@ -22,6 +23,7 @@ import { Field } from "@makeplane/propel/components/field";
 import { TextArea, TextAreaGroup } from "@makeplane/propel/components/text-area";
 import { DateSelect } from "@plane/blocks/property-select";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import { ApiError } from "@plane/services";
 import { getDate, renderFormattedPayloadDate } from "@plane/utils";
 // store
@@ -78,6 +80,7 @@ const PageApprovalActionForm = observer(function PageApprovalActionForm(props: F
   const { action, approval, onClose, onSubmittingChange } = props;
   // states
   const [comment, setComment] = useState("");
+  const [editorial, setEditorial] = useState(false);
   const [reviewDate, setReviewDate] = useState<Date | null>(() => getDate(approval.status?.next_review_date) ?? null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   // The earliest review date is fixed when the form opens, not on every render.
@@ -85,11 +88,14 @@ const PageApprovalActionForm = observer(function PageApprovalActionForm(props: F
   // derived values
   const router = useRouter();
   const { updateQueryParams } = useQueryParams();
+  const { t } = useTranslation();
   const copy = COPY[action];
   // an approver compares the version under review with the version in force before deciding
   const reviewedVersion = action === "submit" ? undefined : approval.status?.submitted_version;
   const canShowChanges = !!reviewedVersion && !!approval.status?.in_force_version;
   const isCommentMissing = action === "reject" && !comment.trim();
+  // only a change to what is in force can be editorial
+  const canMarkEditorial = action === "approve" && !!approval.status?.in_force_version;
 
   const handleSubmit = async () => {
     if (isCommentMissing) return;
@@ -98,7 +104,11 @@ const PageApprovalActionForm = observer(function PageApprovalActionForm(props: F
     try {
       if (action === "submit") await approval.submit(comment);
       if (action === "approve")
-        await approval.approve(comment, reviewDate ? (renderFormattedPayloadDate(reviewDate) ?? null) : null);
+        await approval.approve(
+          comment,
+          reviewDate ? (renderFormattedPayloadDate(reviewDate) ?? null) : null,
+          canMarkEditorial && editorial
+        );
       if (action === "reject") await approval.reject(comment);
       setToast({ type: "success", title: copy.done });
       onClose();
@@ -169,6 +179,22 @@ const PageApprovalActionForm = observer(function PageApprovalActionForm(props: F
                   clearLabel="In a year"
                   variant="pill-md"
                 />
+              </div>
+            )}
+            {canMarkEditorial && (
+              <div className="flex items-start gap-2 text-13 text-secondary">
+                <Checkbox
+                  checked={editorial}
+                  onCheckedChange={setEditorial}
+                  aria-labelledby="page-approval-editorial-label"
+                  aria-describedby="page-approval-editorial-description"
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span id="page-approval-editorial-label">{t("page_approval_editorial.label")}</span>
+                  <span id="page-approval-editorial-description" className="text-12 text-tertiary">
+                    {t("page_approval_editorial.description")}
+                  </span>
+                </span>
               </div>
             )}
           </div>
