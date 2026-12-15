@@ -263,14 +263,17 @@ function useQuizState(ids: TBlockIds | undefined) {
 }
 
 /** Records the reader's confirmation of an acknowledgement against the version they read. */
-function useConfirm(ids: TBlockIds | undefined, versionId: string | null, onDone: () => Promise<void>) {
+function useConfirm(ids: TBlockIds, versionId: string | null | undefined, onDone: () => Promise<void>) {
   const { t } = useTranslation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const confirm = async () => {
     if (!ids) return;
     setIsSubmitting(true);
     try {
-      await service.submitAttempt(ids.slug, ids.projectId, ids.pageId, ids.blockId, { versionId, answers: {} });
+      await service.submitAttempt(ids.slug, ids.projectId, ids.pageId, ids.blockId, {
+        versionId: versionId ?? null,
+        answers: {},
+      });
       setToast({ type: "success", title: t("page_quiz_block.confirmed_toast") });
       await onDone();
     } catch (submitError) {
@@ -306,6 +309,84 @@ function PanelHeader(props: { kind: TQuizBlockKind; heading: string; canManage: 
   );
 }
 
+type TLoadedPanelProps = Pick<TPageQuizBlockProps, "kind" | "questions" | "versionId"> & {
+  ids: TBlockIds;
+  state: TPageQuizState;
+  approval: ReturnType<typeof usePageApproval>;
+  heading: string;
+  authorControls: React.ReactNode;
+  refresh: () => Promise<void>;
+  onKeySaved: () => void;
+};
+
+/** The panel once the reader's state is known, with the take dialog and the managers' side panel. */
+const LoadedPanel = observer(function LoadedPanel(props: TLoadedPanelProps) {
+  const { ids, state, approval, kind, questions, versionId, heading, authorControls, refresh, onKeySaved } = props;
+  const [isTaking, setIsTaking] = useState(false);
+  const [isKeyOpen, setIsKeyOpen] = useState(false);
+  const readerVersionId = versionId ?? state.version_id;
+  // With approvals off, or nothing approved yet, readers take the draft itself.
+  const hasVersionInForce = approval.isEnabled && !!readerVersionId;
+  const { confirm, isSubmitting } = useConfirm(ids, readerVersionId, refresh);
+
+  return (
+    <div className="space-y-3 text-13">
+      <PanelHeader kind={kind} heading={heading} canManage={state.can_manage} onManage={() => setIsKeyOpen(true)} />
+      {authorControls}
+      <ReaderSection
+        state={state}
+        context={quizPanelContext(approval.isEnabled, versionId)}
+        questions={questions}
+        isSubmitting={isSubmitting}
+        onConfirm={() => void confirm()}
+        onTake={() => setIsTaking(true)}
+        onViewInForce={() => approval.setViewMode("approved")}
+      />
+      {state.can_manage && (
+        <>
+          <ManagerSection
+            ids={ids}
+            state={state}
+            // with approvals on and nothing in force yet, readers take nothing the key could miss
+            showKeyWarning={hasVersionInForce || !approval.isEnabled}
+          />
+          <PageQuizKeyPanel
+            isOpen={isKeyOpen}
+            onClose={() => setIsKeyOpen(false)}
+            onSaved={onKeySaved}
+            workspaceSlug={ids.slug}
+            projectId={ids.projectId}
+            pageId={ids.pageId}
+            blockId={ids.blockId}
+            kind={kind}
+            questions={questions}
+            hasVersionInForce={hasVersionInForce}
+          />
+        </>
+      )}
+      <PageQuizTakeDialog
+        isOpen={isTaking}
+        onClose={() => setIsTaking(false)}
+        onSubmitted={() => void refresh()}
+        workspaceSlug={ids.slug}
+        projectId={ids.projectId}
+        pageId={ids.pageId}
+        blockId={ids.blockId}
+        versionId={readerVersionId}
+        questions={questions}
+      />
+    </div>
+  );
+});
+
+/** The ids the quiz endpoints need, once the block has an id and the page a project. */
+function blockIds(workspaceSlug: unknown, page: TPageQuizBlockProps["page"], blockId: string | null) {
+  const slug = typeof workspaceSlug === "string" ? workspaceSlug : undefined;
+  const projectId = page.project_ids?.[0];
+  if (!slug || !projectId || !page.id || !blockId) return undefined;
+  return { slug, projectId, pageId: page.id, blockId };
+}
+
 /**
  * The panel under an acknowledgement or quiz block: confirm or take the quiz, the reader's result,
  * and for quiz managers the answer key, the expected people and everyone's results.
@@ -315,98 +396,40 @@ export const PageQuizBlock = observer(function PageQuizBlock(props: TPageQuizBlo
   const { workspaceSlug } = useParams();
   const { t } = useTranslation();
   const approval = usePageApproval(page);
-  // states
-  const [isTaking, setIsTaking] = useState(false);
-  const [isKeyOpen, setIsKeyOpen] = useState(false);
-  // derived values
-  const slug = workspaceSlug?.toString();
-  const projectId = page.project_ids?.[0];
-  const pageId = page.id;
-  const ids: TBlockIds | undefined =
-    slug && projectId && pageId && blockId ? { slug, projectId, pageId, blockId } : undefined;
-  const isApprovalKnown = !!versionId || !!approval.status || approval.loadFailed;
-  const context = quizPanelContext(approval.isEnabled, versionId);
+  const ids = blockIds(workspaceSlug, page, blockId);
   const total = questions.length;
-
   const { data, error, mutate, refresh } = useQuizState(ids);
-  const state = data ?? undefined;
-  // With approvals off, or nothing approved yet, readers take the draft itself.
-  const hasVersionInForce = approval.isEnabled && !!(versionId ?? state?.version_id);
-  const { confirm, isSubmitting } = useConfirm(ids, versionId ?? state?.version_id ?? null, refresh);
-
+  const isApprovalKnown = !!versionId || !!approval.status || approval.loadFailed;
   const pendingKey = panelPendingKey({ hasIds: !!ids, isNotSaved: data === null, error, isApprovalKnown });
   const heading =
     kind === "quiz"
       ? t("page_quiz_block.quiz_heading", { passMark: effectivePassMark(passMark, total), total })
       : t("page_quiz_block.acknowledgement_heading");
+  const authorControls = editable ? (
+    <AuthorControls kind={kind} passMark={passMark} total={total} setPassMark={setPassMark} addQuestion={addQuestion} />
+  ) : null;
 
-  return (
-    <div className="space-y-3 text-13">
-      <PanelHeader
-        kind={kind}
-        heading={heading}
-        canManage={!!(state?.can_manage && ids)}
-        onManage={() => setIsKeyOpen(true)}
-      />
-      {editable && (
-        <AuthorControls
-          kind={kind}
-          passMark={passMark}
-          total={total}
-          setPassMark={setPassMark}
-          addQuestion={addQuestion}
-        />
-      )}
-      {pendingKey || !ids || !state ? (
+  if (pendingKey || !ids || !data) {
+    return (
+      <div className="space-y-3 text-13">
+        <PanelHeader kind={kind} heading={heading} canManage={false} onManage={() => undefined} />
+        {authorControls}
         <p className="text-12 text-tertiary">{t(pendingKey ?? "page_quiz_block.loading")}</p>
-      ) : (
-        <>
-          <ReaderSection
-            state={state}
-            context={context}
-            questions={questions}
-            isSubmitting={isSubmitting}
-            onConfirm={() => void confirm()}
-            onTake={() => setIsTaking(true)}
-            onViewInForce={() => approval.setViewMode("approved")}
-          />
-          {state.can_manage && (
-            <ManagerSection
-              ids={ids}
-              state={state}
-              // with approvals on and nothing in force yet, readers take nothing the key could miss
-              showKeyWarning={hasVersionInForce || !approval.isEnabled}
-            />
-          )}
-        </>
-      )}
-      {ids && state && (
-        <PageQuizTakeDialog
-          isOpen={isTaking}
-          onClose={() => setIsTaking(false)}
-          onSubmitted={() => void refresh()}
-          workspaceSlug={ids.slug}
-          projectId={ids.projectId}
-          pageId={ids.pageId}
-          blockId={ids.blockId}
-          versionId={versionId ?? state.version_id}
-          questions={questions}
-        />
-      )}
-      {ids && state?.can_manage && (
-        <PageQuizKeyPanel
-          isOpen={isKeyOpen}
-          onClose={() => setIsKeyOpen(false)}
-          onSaved={() => void mutate()}
-          workspaceSlug={ids.slug}
-          projectId={ids.projectId}
-          pageId={ids.pageId}
-          blockId={ids.blockId}
-          kind={kind}
-          questions={questions}
-          hasVersionInForce={hasVersionInForce}
-        />
-      )}
-    </div>
+      </div>
+    );
+  }
+  return (
+    <LoadedPanel
+      ids={ids}
+      state={data}
+      approval={approval}
+      kind={kind}
+      questions={questions}
+      versionId={versionId}
+      heading={heading}
+      authorControls={authorControls}
+      refresh={refresh}
+      onKeySaved={() => void mutate()}
+    />
   );
 });
