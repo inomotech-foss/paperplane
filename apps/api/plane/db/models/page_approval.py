@@ -5,7 +5,8 @@
 
 A page keeps one PageApproval row with the state of its latest review and the
 version in force. Every submission, decision and review date is also written
-to PageApprovalEvent, which is append-only: it is the audit trail.
+to PageApprovalEvent, which is append-only: it is the audit trail. It is
+soft-deleted and restored with its page.
 
 Versions an approval points at are frozen. Version tracking neither coalesces
 later edits into them nor prunes them (see page_version_task), and they are
@@ -23,6 +24,8 @@ approval takes over: approved_version wins over baseline_version.
 
 from django.conf import settings
 from django.db import models
+
+from plane.db.mixins import AppendOnlyMixin
 
 from .base import BaseModel
 
@@ -116,7 +119,7 @@ class PageApproval(BaseModel):
         return self.IN_FORCE_BASELINE if self.baseline_version_id else None
 
 
-class PageApprovalEvent(BaseModel):
+class PageApprovalEvent(AppendOnlyMixin, BaseModel):
     SUBMITTED = "submitted"
     APPROVED = "approved"
     REJECTED = "rejected"
@@ -162,15 +165,6 @@ class PageApprovalEvent(BaseModel):
 
     def __str__(self):
         return f"{self.page_id} {self.action}"
-
-    def save(self, *args, **kwargs):
-        # The log is append-only. Deleting the page still removes it, in bulk.
-        if not self._state.adding:
-            raise ValueError("Page approval events cannot be changed")
-        super().save(*args, **kwargs)
-
-    def delete(self, *args, **kwargs):
-        raise ValueError("Page approval events cannot be deleted")
 
 
 class PageApprover(BaseModel):
