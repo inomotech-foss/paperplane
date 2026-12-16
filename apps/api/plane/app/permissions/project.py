@@ -59,8 +59,9 @@ class ProjectArchiveUnarchivePermission(BasePermission):
     Both verbs act on an existing ``project_id``, so they require an active
     workspace membership and an active ProjectMember row on that project with
     role ADMIN or MEMBER, or any active project membership plus workspace
-    ADMIN. The project-role rule matches the app endpoint's
-    ``allow_permission([ROLE.ADMIN, ROLE.MEMBER])``. ProjectBasePermission's
+    ADMIN. Unarchive also lets a workspace ADMIN who is not a member of the
+    project restore it, so a project whose admins have all left can be
+    recovered. These rules match the app endpoint. ProjectBasePermission's
     POST branch is for project creation and is not used here.
     """
 
@@ -82,20 +83,22 @@ class ProjectArchiveUnarchivePermission(BasePermission):
         ).exists():
             return True
 
+        # Unarchive (DELETE) does not need a project membership: a workspace
+        # ADMIN can restore a project they are not a member of.
         return (
-            ProjectMember.objects.filter(
+            request.method == "DELETE"
+            or ProjectMember.objects.filter(
                 workspace__slug=view.workspace_slug,
                 member=request.user,
                 project_id=view.project_id,
                 is_active=True,
             ).exists()
-            and WorkspaceMember.objects.filter(
-                member=request.user,
-                workspace__slug=view.workspace_slug,
-                role=ROLE.ADMIN.value,
-                is_active=True,
-            ).exists()
-        )
+        ) and WorkspaceMember.objects.filter(
+            member=request.user,
+            workspace__slug=view.workspace_slug,
+            role=ROLE.ADMIN.value,
+            is_active=True,
+        ).exists()
 
 
 class ProjectMemberPermission(BasePermission):

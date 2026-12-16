@@ -1116,7 +1116,7 @@ paths:
                     updated_at: '2024-01-15T10:30:00Z'
           description: Project created successfully
         '409':
-          description: Project name already taken
+          description: Project name or identifier already taken
   /api/v1/workspaces/{slug}/projects-lite/:
     get:
       operationId: list_projects_lite
@@ -1370,7 +1370,7 @@ paths:
                     updated_at: '2024-01-15T10:30:00Z'
           description: Project updated successfully
         '409':
-          description: Project name already taken
+          description: Project name or identifier already taken
     delete:
       operationId: delete_project
       description: Permanently remove a project and all its associated data from the

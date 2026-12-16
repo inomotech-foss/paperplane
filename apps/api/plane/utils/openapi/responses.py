@@ -189,12 +189,16 @@ WORKSPACE_NOT_FOUND_RESPONSE = OpenApiResponse(
 )
 
 PROJECT_NAME_TAKEN_RESPONSE = OpenApiResponse(
-    description="Project name already taken",
+    description="Project name or identifier already taken",
     examples=[
         OpenApiExample(
             name="Project Name Taken",
-            value={"error": "Project name already taken"},
-        )
+            value={"name": "The project name is already taken"},
+        ),
+        OpenApiExample(
+            name="Project Identifier Taken",
+            value={"identifier": "The project identifier is already taken"},
+        ),
     ],
 )
 

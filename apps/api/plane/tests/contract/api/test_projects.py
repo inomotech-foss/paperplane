@@ -6,9 +6,10 @@ from unittest import mock
 from uuid import uuid4
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 
-from plane.db.models import Project, ProjectMember, State, User, WorkspaceMember
+from plane.db.models import Project, ProjectIdentifier, ProjectMember, State, User, WorkspaceMember
 
 
 @pytest.fixture
@@ -393,3 +394,94 @@ class TestProjectListExpand:
         assert response.status_code == status.HTTP_200_OK, f"Got {response.status_code}: {response.data!r}"
         payload = self.get_project(response, "RAW")
         assert payload["updated_by"] == str(create_user.id)
+
+
+IDENTIFIER_TAKEN = {"identifier": "The project identifier is already taken"}
+NAME_TAKEN = {"name": "The project name is already taken"}
+
+
+@pytest.mark.contract
+class TestProjectConflicts:
+    """A 409 on project create or update names the field that clashed.
+
+    An identifier clash used to come back as "The project name is already
+    taken", also when the project holding the identifier was archived.
+    """
+
+    def list_url(self, workspace_slug):
+        return f"/api/v1/workspaces/{workspace_slug}/projects/"
+
+    def detail_url(self, workspace_slug, pk):
+        return f"/api/v1/workspaces/{workspace_slug}/projects/{pk}/"
+
+    def make_project(self, workspace, name, identifier, archived=False, with_identifier_row=False):
+        project = Project.objects.create(
+            name=name,
+            identifier=identifier,
+            workspace=workspace,
+            archived_at=timezone.now() if archived else None,
+        )
+        if with_identifier_row:
+            ProjectIdentifier.objects.create(name=identifier, project=project, workspace=workspace)
+        return project
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("archived", [False, True])
+    @pytest.mark.parametrize("with_identifier_row", [False, True])
+    def test_create_with_taken_identifier(self, api_key_client, workspace, archived, with_identifier_row):
+        self.make_project(
+            workspace, "Human Resources Old", "HR", archived=archived, with_identifier_row=with_identifier_row
+        )
+
+        response = api_key_client.post(
+            self.list_url(workspace.slug), {"name": "Human Resources", "identifier": "HR"}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_409_CONFLICT, f"Got {response.status_code}: {response.data!r}"
+        assert response.data == IDENTIFIER_TAKEN
+        assert not Project.objects.filter(name="Human Resources").exists()
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("archived", [False, True])
+    def test_create_with_taken_name(self, api_key_client, workspace, archived):
+        self.make_project(workspace, "Human Resources", "HR", archived=archived, with_identifier_row=True)
+
+        response = api_key_client.post(
+            self.list_url(workspace.slug), {"name": "Human Resources", "identifier": "HRN"}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_409_CONFLICT, f"Got {response.status_code}: {response.data!r}"
+        assert response.data == NAME_TAKEN
+        assert not Project.objects.filter(identifier="HRN").exists()
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("archived", [False, True])
+    def test_update_to_taken_identifier(self, api_key_client, workspace, create_user, archived):
+        self.make_project(workspace, "Human Resources", "HR", archived=archived, with_identifier_row=True)
+        project = self.make_project(workspace, "People", "PPL", with_identifier_row=True)
+        ProjectMember.objects.create(project=project, workspace=workspace, member=create_user, role=20)
+
+        response = api_key_client.patch(
+            self.detail_url(workspace.slug, project.id), {"identifier": "HR"}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_409_CONFLICT, f"Got {response.status_code}: {response.data!r}"
+        assert response.data == IDENTIFIER_TAKEN
+        project.refresh_from_db()
+        assert project.identifier == "PPL"
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("archived", [False, True])
+    def test_update_to_taken_name(self, api_key_client, workspace, create_user, archived):
+        self.make_project(workspace, "Human Resources", "HR", archived=archived, with_identifier_row=True)
+        project = self.make_project(workspace, "People", "PPL", with_identifier_row=True)
+        ProjectMember.objects.create(project=project, workspace=workspace, member=create_user, role=20)
+
+        response = api_key_client.patch(
+            self.detail_url(workspace.slug, project.id), {"name": "Human Resources"}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_409_CONFLICT, f"Got {response.status_code}: {response.data!r}"
+        assert response.data == NAME_TAKEN
+        project.refresh_from_db()
+        assert project.name == "People"

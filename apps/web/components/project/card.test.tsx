@@ -3,7 +3,7 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { EUserPermissions } from "@plane/constants";
 import type { IProject } from "@plane/types";
 import { findNestedInteractive } from "@/lib/testing/nested-interactive";
@@ -17,7 +17,13 @@ vi.mock("@/hooks/store/use-member", () => ({
 vi.mock("@/hooks/store/use-project", () => ({
   useProject: () => ({ addProjectToFavorites: vi.fn(), removeProjectFromFavorites: vi.fn() }),
 }));
-vi.mock("@/hooks/store/user", () => ({ useUserPermissions: () => ({ allowPermissions: () => true }) }));
+// The workspace role the permission check answers for: admin unless a test says otherwise.
+const permissions = vi.hoisted(() => ({ workspaceRole: 20 }));
+vi.mock("@/hooks/store/user", () => ({
+  useUserPermissions: () => ({
+    allowPermissions: (roles: number[]) => roles.includes(permissions.workspaceRole),
+  }),
+}));
 vi.mock("@/hooks/use-app-router", () => ({ useAppRouter: () => ({ push: vi.fn() }) }));
 // Logo polls for a font on a timer that outlives the jsdom environment
 vi.mock("@plane/blocks/emoji-icon-picker", () => ({ Logo: () => null }));
@@ -56,6 +62,10 @@ const renderCard = (overrides: Partial<IProject>) => {
 };
 
 describe("ProjectCard", () => {
+  afterEach(() => {
+    permissions.workspaceRole = EUserPermissions.ADMIN;
+  });
+
   it.each([
     ["admin", { member_role: EUserPermissions.ADMIN }],
     ["guest", { member_role: EUserPermissions.GUEST }],
@@ -117,5 +127,33 @@ describe("ProjectCard", () => {
       expect(findStackingTraps(card)).toEqual([]);
       expect(findLinkOffsetParents(card)).toEqual([]);
     }
+  });
+
+  describe("archived project actions", () => {
+    const archived = { archived_at: "2026-02-01T00:00:00Z" };
+
+    it.each([
+      ["a project admin", EUserPermissions.MEMBER, EUserPermissions.ADMIN],
+      ["a workspace admin who is not a project member", EUserPermissions.ADMIN, null],
+      ["a workspace admin who is a project member", EUserPermissions.ADMIN, EUserPermissions.MEMBER],
+    ])("offers restore and delete to %s", (_, workspaceRole, memberRole) => {
+      permissions.workspaceRole = workspaceRole;
+      renderCard({ ...archived, member_role: memberRole });
+      expect(screen.getByRole("button", { name: "Restore" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Join" })).toBeNull();
+    });
+
+    it.each([
+      ["a project member", EUserPermissions.MEMBER, EUserPermissions.MEMBER],
+      ["a workspace member who is not a project member", EUserPermissions.MEMBER, null],
+      ["a workspace guest who is not a project member", EUserPermissions.GUEST, null],
+      ["a project guest", EUserPermissions.GUEST, EUserPermissions.GUEST],
+    ])("offers no restore or delete to %s", (_, workspaceRole, memberRole) => {
+      permissions.workspaceRole = workspaceRole;
+      renderCard({ ...archived, member_role: memberRole });
+      expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    });
   });
 });
