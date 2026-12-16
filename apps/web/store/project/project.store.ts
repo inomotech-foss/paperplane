@@ -645,7 +645,9 @@ export class ProjectStore implements IProjectStore {
         runInAction(() => {
           set(this.projectMap, [projectId, "archived_at"], null);
         });
-        void this.rootStore.projectRoot.link.fetchProjectLinks(workspaceSlug, projectId);
+        // A workspace admin can restore a project they are not a member of; its links are for members only.
+        if (this.projectMap[projectId]?.member_role)
+          void this.rootStore.projectRoot.link.fetchProjectLinks(workspaceSlug, projectId);
       })
       .catch((error: unknown) => {
         console.log("Failed to restore project from project store");

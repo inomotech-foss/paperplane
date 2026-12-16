@@ -89,6 +89,9 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
   const isMemberOfProject = !!project.member_role;
   const hasAdminRole = project.member_role === EUserPermissions.ADMIN;
   const hasMemberRole = project.member_role === EUserPermissions.MEMBER;
+  // A workspace admin can restore or delete an archived project without being a member of it, and then join it.
+  const isWorkspaceAdmin = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.WORKSPACE);
+  const canManageArchived = hasAdminRole || isWorkspaceAdmin;
   // archive
   const isArchived = !!project.archived_at;
   // local storage
@@ -182,14 +185,14 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
       action: () => setRestoreProject(true),
       title: "Restore",
       icon: RestoreOutline,
-      shouldRender: isArchived && hasAdminRole,
+      shouldRender: isArchived && canManageArchived,
     },
     {
       key: "delete",
       action: () => setDeleteProjectModal(true),
       title: "Delete",
       icon: DeleteOutline,
-      shouldRender: isArchived && hasAdminRole,
+      shouldRender: isArchived && canManageArchived,
     },
   ];
 
@@ -330,7 +333,7 @@ export const ProjectCard = observer(function ProjectCard(props: Props) {
               {isArchived && <div className="text-11 font-medium text-placeholder">Archived</div>}
             </div>
             {isArchived ? (
-              hasAdminRole && (
+              canManageArchived && (
                 <ClickableCardRaised className="flex items-center justify-center gap-2">
                   <Button
                     variant="ghost"

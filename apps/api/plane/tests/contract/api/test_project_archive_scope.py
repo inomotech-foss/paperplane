@@ -8,12 +8,14 @@ Archiving (POST) or unarchiving (DELETE) a project requires an active
 workspace membership and an active membership of that project with role
 ADMIN or MEMBER, or any active project membership plus workspace ADMIN. A
 workspace member who is not a member of the project, or a project member
-whose workspace membership is inactive, gets 403 on both verbs.
+whose workspace membership is inactive, gets 403 on both verbs. A workspace
+ADMIN who is not a member of the project can unarchive it but not archive it.
 """
 
 from uuid import uuid4
 
 import pytest
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -125,3 +127,57 @@ class TestProjectArchiveScope:
 
         response = client.delete(url)
         assert response.status_code == status.HTTP_403_FORBIDDEN, f"got {response.status_code}: {response.data!r}"
+
+    def test_workspace_admin_without_project_membership_can_unarchive(self, workspace, private_project):
+        """A workspace admin can recover an archived project nobody left in it can restore."""
+        private_project.archived_at = timezone.now()
+        private_project.save()
+        admin = _make_user("wsadmin")
+        WorkspaceMember.objects.create(workspace=workspace, member=admin, role=20, is_active=True)
+
+        response = _client_for(admin).delete(_archive_url(workspace.slug, private_project.id))
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT, f"got {response.status_code}: {response.data!r}"
+        private_project.refresh_from_db()
+        assert private_project.archived_at is None
+        assert not ProjectMember.objects.filter(project=private_project, member=admin).exists()
+
+    def test_workspace_admin_without_project_membership_cannot_archive(self, workspace, private_project):
+        admin = _make_user("wsadmin")
+        WorkspaceMember.objects.create(workspace=workspace, member=admin, role=20, is_active=True)
+
+        response = _client_for(admin).post(_archive_url(workspace.slug, private_project.id))
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN, f"got {response.status_code}: {response.data!r}"
+        private_project.refresh_from_db()
+        assert private_project.archived_at is None
+
+    def test_inactive_workspace_admin_cannot_unarchive(self, workspace, private_project):
+        private_project.archived_at = timezone.now()
+        private_project.save()
+        admin = _make_user("wsadmin")
+        WorkspaceMember.objects.create(workspace=workspace, member=admin, role=20, is_active=False)
+
+        response = _client_for(admin).delete(_archive_url(workspace.slug, private_project.id))
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN, f"got {response.status_code}: {response.data!r}"
+        private_project.refresh_from_db()
+        assert private_project.archived_at is not None
+
+    @pytest.mark.parametrize("project_role", [None, 5])
+    def test_workspace_guest_cannot_unarchive(self, workspace, private_project, project_role):
+        """A workspace guest, in the project as a guest or not in it, cannot unarchive."""
+        private_project.archived_at = timezone.now()
+        private_project.save()
+        guest = _make_user("guest")
+        WorkspaceMember.objects.create(workspace=workspace, member=guest, role=5, is_active=True)
+        if project_role is not None:
+            ProjectMember.objects.create(
+                project=private_project, workspace=workspace, member=guest, role=project_role, is_active=True
+            )
+
+        response = _client_for(guest).delete(_archive_url(workspace.slug, private_project.id))
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN, f"got {response.status_code}: {response.data!r}"
+        private_project.refresh_from_db()
+        assert private_project.archived_at is not None

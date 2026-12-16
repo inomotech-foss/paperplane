@@ -470,8 +470,31 @@ class ProjectArchiveUnarchiveEndpoint(BaseAPIView):
         UserFavorite.objects.filter(workspace__slug=slug, project=project_id).delete()
         return Response({"archived_at": str(project.archived_at)}, status=status.HTTP_200_OK)
 
-    @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
     def delete(self, request, slug, project_id):
+        # A project ADMIN or MEMBER can restore the project, and so can a
+        # workspace ADMIN who is not a member of it: otherwise a project whose
+        # admins have all left stays archived for good. A workspace admin who
+        # restores a project they are not in joins it through the usual join
+        # flow, which already admits workspace admins to secret projects.
+        if not (
+            ProjectMember.objects.filter(
+                member=request.user,
+                workspace__slug=slug,
+                project_id=project_id,
+                role__in=[ROLE.ADMIN.value, ROLE.MEMBER.value],
+                is_active=True,
+            ).exists()
+            or WorkspaceMember.objects.filter(
+                member=request.user,
+                workspace__slug=slug,
+                role=ROLE.ADMIN.value,
+                is_active=True,
+            ).exists()
+        ):
+            return Response(
+                {"error": "You don't have the required permissions."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         project = Project.objects.get(pk=project_id, workspace__slug=slug)
         project.archived_at = None
         project.save()

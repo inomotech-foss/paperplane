@@ -6715,7 +6715,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Project name already taken */
+            /** @description Project name or identifier already taken */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6917,7 +6917,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Project name already taken */
+            /** @description Project name or identifier already taken */
             409: {
                 headers: {
                     [name: string]: unknown;

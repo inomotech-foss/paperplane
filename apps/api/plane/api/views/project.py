@@ -26,6 +26,7 @@ from plane.db.models import (
     Intake,
     Module,
     Project,
+    ProjectIdentifier,
     DeployBoard,
     ProjectMember,
     State,
@@ -77,6 +78,38 @@ from plane.utils.openapi import (
     ARCHIVED_RESPONSE,
     UNARCHIVED_RESPONSE,
 )
+
+
+def _is_identifier_conflict(error):
+    """Whether an IntegrityError is a clash on the project identifier rather than the name.
+
+    The identifier is unique per workspace on the projects table and on the
+    project_identifiers table, which keeps the identifiers of archived projects
+    too. Postgres names the table and the constraint in the error diagnostics.
+    """
+    diag = getattr(error.__cause__, "diag", None)
+    table = getattr(diag, "table_name", None)
+    if table == ProjectIdentifier._meta.db_table:
+        return True
+    if table == Project._meta.db_table:
+        return "identifier" in (getattr(diag, "constraint_name", None) or "")
+    # No diagnostics: the message names the conflicting key, e.g. "Key (identifier, workspace_id)=..."
+    return "(identifier," in str(error)
+
+
+def _project_conflict_response(error):
+    """The 409 for a unique violation on project create or update, or None when it is not one."""
+    if "already exists" not in str(error):
+        return None
+    if _is_identifier_conflict(error):
+        return Response(
+            {"identifier": "The project identifier is already taken"},
+            status=status.HTTP_409_CONFLICT,
+        )
+    return Response(
+        {"name": "The project name is already taken"},
+        status=status.HTTP_409_CONFLICT,
+    )
 
 
 class ProjectListCreateAPIEndpoint(BaseAPIView):
@@ -310,11 +343,9 @@ class ProjectListCreateAPIEndpoint(BaseAPIView):
                 return Response(serializer.data, status=status.HTTP_201_CREATED)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         except IntegrityError as e:
-            if "already exists" in str(e):
-                return Response(
-                    {"name": "The project name is already taken"},
-                    status=status.HTTP_409_CONFLICT,
-                )
+            conflict = _project_conflict_response(e)
+            if conflict is not None:
+                return conflict
             # Any other IntegrityError is unexpected: log it the same way
             # the catch-all `except Exception` below would and return the
             # same generic 500 so the client gets a uniform error shape.
@@ -576,7 +607,10 @@ class ProjectDetailAPIEndpoint(BaseAPIView):
             )
 
             if serializer.is_valid():
-                serializer.save()
+                # A savepoint, so a unique violation rolls back only this write
+                # and the 409 below can still be returned on a usable connection.
+                with transaction.atomic():
+                    serializer.save()
                 if serializer.data["intake_view"]:
                     intake = Intake.objects.filter(project=project, is_default=True).first()
                     if not intake:
@@ -601,11 +635,14 @@ class ProjectDetailAPIEndpoint(BaseAPIView):
                 return Response(serializer.data, status=status.HTTP_200_OK)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         except IntegrityError as e:
-            if "already exists" in str(e):
-                return Response(
-                    {"name": "The project name is already taken"},
-                    status=status.HTTP_409_CONFLICT,
-                )
+            conflict = _project_conflict_response(e)
+            if conflict is not None:
+                return conflict
+            log_exception(e)
+            return Response(
+                {"error": "An unexpected error occurred"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         except (Project.DoesNotExist, Workspace.DoesNotExist):
             return Response({"error": "Project does not exist"}, status=status.HTTP_404_NOT_FOUND)
         except ValidationError:
