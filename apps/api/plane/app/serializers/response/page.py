@@ -6,6 +6,7 @@ from rest_framework import serializers
 
 from plane.app.serializers import PageDetailSerializer
 from plane.app.serializers.page import PageQuerySerializer
+from plane.app.serializers.page_quiz import PageQuizReportRowSerializer
 
 
 class PageWithIssuesSerializer(PageDetailSerializer):
@@ -67,6 +68,10 @@ class PageQueryContributorsSerializer(serializers.Serializer):
     results = PageQueryContributorSerializer(many=True)
 
 
+class PageQueryAcknowledgementsSerializer(serializers.Serializer):
+    results = PageQuizReportRowSerializer(many=True)
+
+
 PageQueryResponse = PolymorphicProxySerializer(
     component_name="PageQueryResponse",
     serializers=[
@@ -74,10 +79,12 @@ PageQueryResponse = PolymorphicProxySerializer(
         PageQueryLabelsSerializer,
         PageQueryReportSerializer,
         PageQueryContributorsSerializer,
+        PageQueryAcknowledgementsSerializer,
     ],
     resource_type_field_name=None,
     many=False,
-    help_text="Rows depend on kind: pages, label-list, task-report or decision-report, contributors",
+    help_text="Rows depend on kind: pages, label-list, task-report or decision-report, contributors, "
+    "acknowledgement-report",
 )
 
 

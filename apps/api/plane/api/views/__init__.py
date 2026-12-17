@@ -86,6 +86,13 @@ from .page_approval import (
     PageApprovalReviewDateAPIEndpoint,
     PageApprovalSubmitAPIEndpoint,
 )
+from .page_quiz import (
+    PageQuizAttemptsAPIEndpoint,
+    PageQuizKeyAPIEndpoint,
+    PageQuizListAPIEndpoint,
+    PageQuizStatusAPIEndpoint,
+    ProjectQuizAttemptsAPIEndpoint,
+)
 from .page_version import (
     PageVersionListCreateAPIEndpoint,
     PageVersionDetailAPIEndpoint,

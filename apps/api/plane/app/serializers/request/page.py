@@ -30,6 +30,7 @@ PAGE_QUERY_KINDS = (
     "page-properties",
     "task-report",
     "decision-report",
+    "acknowledgement-report",
 )
 
 PAGE_QUERY_PARAMETERS = [
@@ -44,7 +45,12 @@ PAGE_QUERY_PARAMETERS = [
     _query("search", "The text a page name contains, for search"),
     _query("labels", "Comma-separated label names, for by-label, page-properties and the reports"),
     _query("columns", "Comma-separated property names, for page-properties"),
-    _query("status", "Only complete or incomplete tasks, for task-report", enum=("complete", "incomplete")),
+    _query(
+        "status",
+        "Only complete or incomplete tasks for task-report; for acknowledgement-report, incomplete keeps people "
+        "outdated or missing and complete those current",
+        enum=("complete", "incomplete"),
+    ),
 ]
 
 

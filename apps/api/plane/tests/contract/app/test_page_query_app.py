@@ -10,12 +10,15 @@ member of must never appear, and neither must someone else's private page.
 
 import pytest
 from rest_framework import status
+from rest_framework.test import APIClient
 
 from plane.db.models import (
     Label,
     Page,
     PageIndexEntry,
     PageLabel,
+    PageQuizAttempt,
+    PageVersion,
     Project,
     ProjectMember,
     ProjectPage,
@@ -337,6 +340,60 @@ class TestPageQueryKinds:
         response = session_client.get(URL.format(slug=workspace.slug), {"kind": "page-properties", "columns": "Owner"})
 
         assert response.data["results"] == []
+
+    def _acknowledgement_page(self, workspace, project, user, name):
+        page = make_page(workspace, project, user, name)
+        page.description_html = '<quiz-block-component data-id="b"><p>I have read it.</p></quiz-block-component>'
+        page.save(update_fields=["description_html"])
+        return page
+
+    def _confirm(self, page, project, user):
+        version = PageVersion.objects.create(
+            page=page, workspace=page.workspace, owned_by=user, description_html=page.description_html
+        )
+        PageQuizAttempt.objects.create(
+            workspace=page.workspace,
+            project=project,
+            page=page,
+            block_id="b",
+            kind="acknowledgement",
+            user=user,
+            user_display=user.email,
+            version=version,
+            passed=True,
+        )
+
+    def test_acknowledgement_report_lists_everyone_for_a_manager(
+        self, session_client, workspace, project, create_user, other_user
+    ):
+        ProjectMember.objects.create(project=project, member=other_user, role=15, is_active=True)
+        page = self._acknowledgement_page(workspace, project, create_user, "Policy")
+        make_page(workspace, project, create_user, "No block")
+        self._confirm(page, project, create_user)
+
+        response = session_client.get(URL.format(slug=workspace.slug), {"kind": "acknowledgement-report"})
+        incomplete = session_client.get(
+            URL.format(slug=workspace.slug), {"kind": "acknowledgement-report", "status": "incomplete"}
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        rows = {row["user_id"]: row["status"] for row in response.data["results"]}
+        assert rows == {str(create_user.id): "current", str(other_user.id): "missing"}
+        assert response.data["results"][0]["page_name"] == "Policy"
+        assert [row["user_id"] for row in incomplete.data["results"]] == [str(other_user.id)]
+
+    def test_acknowledgement_report_gives_others_their_own_row(self, workspace, project, create_user, other_user):
+        WorkspaceMember.objects.create(workspace=workspace, member=other_user, role=15)
+        ProjectMember.objects.create(project=project, member=other_user, role=15, is_active=True)
+        self._acknowledgement_page(workspace, project, create_user, "Policy")
+        client = APIClient()
+        client.force_authenticate(user=other_user)
+
+        response = client.get(URL.format(slug=workspace.slug), {"kind": "acknowledgement-report"})
+
+        assert [(row["user_id"], row["status"]) for row in response.data["results"]] == [
+            (str(other_user.id), "missing")
+        ]
 
     def test_task_report_gathers_tasks_from_every_page(self, session_client, workspace, project, create_user):
         first = make_page(workspace, project, create_user, "Alpha")

@@ -1362,6 +1362,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List acknowledgement and quiz blocks
+         * @description The page's acknowledgement and quiz blocks as readers see them: from the version in force when the project has page approvals, else from the page body. A block without questions is an acknowledgement. Whether the key is complete and how many people are current, outdated or missing are given to quiz managers only (the page owner, project admins and page approvers).
+         */
+        get: operations["list_page_quizzes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/attempts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List attempts on a block
+         * @description Confirmations and quiz attempts on one block, newest first: everyone's for a quiz manager, otherwise the caller's own. Each names the page version it was made on, its score and the questions answered wrong, never the right options.
+         */
+        get: operations["list_page_quiz_attempts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/key/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve a block's answer key and expected people
+         * @description The current settings revision of a block, and whether the key covers every question of the version attempts go to and of the draft. history=true adds every revision. Quiz managers only: the page owner (owned_by), project admins and page approvers.
+         */
+        get: operations["retrieve_page_quiz_key"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set a block's answer key and expected people
+         * @description Save a new settings revision. answers maps each question's data-id to the data-id of its right option; expected_users lists who must confirm or pass (empty: every project member and admin). A field left out keeps its value. The key is not page content: changing it needs no new approval, and it never appears in the page, its versions or its PDF. Quiz managers only: the page owner (owned_by), project admins and page approvers.
+         */
+        patch: operations["set_page_quiz_key"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/status/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who has confirmed or passed a block
+         * @description One row per expected person: current (confirmed or passed on the version in force, or on a revision the approver marked editorial since), outdated (on an earlier version) or missing, with the number of attempts, the best score and the date of the first pass. Expected people are the block's expected_users, or every project member and admin. Quiz managers only: the page owner (owned_by), project admins and page approvers.
+         */
+        get: operations["retrieve_page_quiz_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/snapshot/": {
         parameters: {
             query?: never;
@@ -1496,6 +1580,26 @@ export interface paths {
          * @description Update a project member
          */
         patch: operations["update_project_member_2"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{slug}/projects/{project_id}/quiz-attempts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List quiz attempts in a project
+         * @description Confirmations and quiz attempts on the project's pages, newest first. Project admins and page approvers see every attempt, a page's owner the attempts on that page, everyone their own.
+         */
+        get: operations["list_project_quiz_attempts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/workspaces/{slug}/projects/{project_id}/states/": {
@@ -3566,6 +3670,12 @@ export interface components {
             automation_actions: number;
         };
         /**
+         * @description * `acknowledgement` - Acknowledgement
+         *     * `quiz` - Quiz
+         * @enum {string}
+         */
+        Kind6d1Enum: "acknowledgement" | "quiz";
+        /**
          * @description Full serializer for work item labels with complete metadata.
          *
          *     Provides comprehensive label information including hierarchical relationships,
@@ -3894,6 +4004,7 @@ export interface components {
             readonly legacy_approved_at_raw?: string;
             /** @description For a baselined event, the approval the page recorded before, in words; otherwise empty */
             readonly legacy_note?: string;
+            readonly editorial?: boolean;
             /** Format: date-time */
             readonly created_at?: string;
         };
@@ -4190,6 +4301,127 @@ export interface components {
             /** @description The owner in words (text) */
             text?: string;
         };
+        PageQuizAttempt: {
+            /** Format: uuid */
+            readonly id?: string;
+            /** Format: uuid */
+            readonly page?: string;
+            readonly block_id?: string;
+            readonly kind?: components["schemas"]["Kind6d1Enum"];
+            /** Format: uuid */
+            readonly user?: string | null;
+            /** @description Name and email at the time, kept when the user is gone */
+            readonly user_display?: string;
+            /**
+             * Format: uuid
+             * @description The page version the attempt was made on
+             */
+            readonly version?: string;
+            /** @description approved or baseline when the version was in force; empty without approvals */
+            readonly in_force_kind?: string;
+            /** @description The approval revision of the version (0 for a baseline); null without approvals */
+            readonly revision?: number | null;
+            /** @description The key revision the attempt was marked with */
+            key_revision?: number | null;
+            /** @description Question id to the option id chosen; empty for a confirmation */
+            readonly answers?: unknown;
+            /** @description Ids of the questions answered wrong. The right options are never returned */
+            readonly wrong?: unknown;
+            readonly score?: number | null;
+            readonly total?: number | null;
+            readonly pass_mark?: number | null;
+            /** @description Always true for a confirmation */
+            readonly passed?: boolean;
+            /** Format: date-time */
+            readonly created_at?: string;
+        };
+        PageQuizBlock: {
+            block_id: string;
+            kind: components["schemas"]["Kind6d1Enum"];
+            question_count: number;
+            /** @description Right answers needed to pass; null when no quiz */
+            pass_mark: number | null;
+            /** @description Managers only; null otherwise */
+            key_complete: boolean | null;
+            /** @description People current; managers only */
+            current: number | null;
+            /** @description People outdated; managers only */
+            outdated: number | null;
+            /** @description People missing; managers only */
+            missing: number | null;
+        };
+        PageQuizKey: {
+            /** Format: uuid */
+            readonly id?: string;
+            readonly block_id?: string;
+            readonly revision?: number;
+            /** @description Question id to the id of its right option */
+            readonly answers?: unknown;
+            /** @description Ids of the people who must confirm or pass; empty means every member */
+            readonly expected_users?: unknown;
+            /**
+             * Format: uuid
+             * @description Who saved this revision
+             */
+            readonly created_by?: string | null;
+            /** Format: date-time */
+            readonly created_at?: string;
+        };
+        PageQuizKeyState: {
+            block_id: string;
+            /**
+             * @description null when the block is gone
+             *
+             *     * `acknowledgement` - Acknowledgement
+             *     * `quiz` - Quiz
+             */
+            kind: (components["schemas"]["Kind6d1Enum"] | components["schemas"]["NullEnum"]) | null;
+            /** @description The current revision; null before the first save */
+            key: components["schemas"]["PageQuizKey"] | null;
+            /** @description The key covers every question of the version attempts go to; null for an acknowledgement */
+            key_complete: boolean | null;
+            /** @description The key covers every question of the current draft; null for an acknowledgement */
+            draft_key_complete: boolean | null;
+            /** @description Every revision, newest first, with history=true */
+            history: components["schemas"]["PageQuizKey"][];
+        };
+        PageQuizStatusRow: {
+            /** Format: uuid */
+            user_id: string;
+            user_display: string;
+            /** @description Still an active project member or admin */
+            is_active: boolean;
+            /**
+             * @description current: confirmed or passed on the version in force (or an editorial revision since); outdated: on an earlier version; missing: never
+             *
+             *     * `current` - Current
+             *     * `outdated` - Outdated
+             *     * `missing` - Missing
+             */
+            status: components["schemas"]["PageQuizStatusRowStatusEnum"];
+            /**
+             * Format: uuid
+             * @description Version of the latest confirmation or pass
+             */
+            confirmed_version: string | null;
+            confirmed_revision: number | null;
+            /** Format: date-time */
+            confirmed_at: string | null;
+            /** Format: date-time */
+            first_passed_at: string | null;
+            best_score: number | null;
+            total: number | null;
+            attempts: number;
+            /** Format: date-time */
+            last_attempt_at: string | null;
+        };
+        /**
+         * @description * `current` - Current
+         *     * `outdated` - Outdated
+         *     * `missing` - Missing
+         * @enum {string}
+         */
+        PageQuizStatusRowStatusEnum: "current" | "outdated" | "missing";
         /**
          * @description Base serializer providing common functionality for all model serializers.
          *
@@ -4612,6 +4844,20 @@ export interface components {
             extra_stats: string | null;
             results: components["schemas"]["PageApprovalRegisterRow"][];
         };
+        PaginatedPageQuizAttemptResponse: {
+            grouped_by: string | null;
+            sub_grouped_by: string | null;
+            total_count: number;
+            next_cursor: string;
+            prev_cursor: string;
+            next_page_results: boolean;
+            prev_page_results: boolean;
+            count: number;
+            total_pages: number;
+            total_results: number;
+            extra_stats: string | null;
+            results: components["schemas"]["PageQuizAttempt"][];
+        };
         PaginatedPageResponse: {
             grouped_by: string | null;
             sub_grouped_by: string | null;
@@ -4969,6 +5215,14 @@ export interface components {
             comment_json?: unknown;
             external_id?: string | null;
             external_source?: string | null;
+        };
+        PatchedPageQuizKeyUpdateRequest: {
+            /** @description Question id to the id of its right option. Left out: kept as it was */
+            answers?: {
+                [key: string]: string;
+            };
+            /** @description Users who must confirm or pass; empty means every project member. Left out: kept as it was */
+            expected_users?: string[];
         };
         /**
          * @description Base serializer providing common functionality for all model serializers.
@@ -11582,6 +11836,270 @@ export interface operations {
             };
         };
     };
+    list_page_quizzes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+                /** @description Project ID */
+                project_id: string;
+                /** @description Workspace slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Blocks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageQuizBlock"][];
+                };
+            };
+            /** @description Authentication credentials were not provided or are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission denied. User lacks required permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_page_quiz_attempts: {
+        parameters: {
+            query?: {
+                /** @description Pagination cursor for getting next set of results */
+                cursor?: string;
+                /** @description Number of results per page (default: 20, max: 100) */
+                per_page?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The data-id of the quiz-block-component */
+                block_id: string;
+                page_id: string;
+                /** @description Project ID */
+                project_id: string;
+                /** @description Workspace slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated quiz attempts and confirmations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPageQuizAttemptResponse"];
+                };
+            };
+            /** @description Authentication credentials were not provided or are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission denied. User lacks required permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    retrieve_page_quiz_key: {
+        parameters: {
+            query?: {
+                /** @description Also return every earlier revision */
+                history?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description The data-id of the quiz-block-component */
+                block_id: string;
+                page_id: string;
+                /** @description Project ID */
+                project_id: string;
+                /** @description Workspace slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageQuizKeyState"];
+                };
+            };
+            /** @description Authentication credentials were not provided or are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission denied. User lacks required permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_page_quiz_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The data-id of the quiz-block-component */
+                block_id: string;
+                page_id: string;
+                /** @description Project ID */
+                project_id: string;
+                /** @description Workspace slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPageQuizKeyUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPageQuizKeyUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedPageQuizKeyUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageQuizKeyState"];
+                };
+            };
+            /** @description Refused: see error_code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication credentials were not provided or are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission denied. User lacks required permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    retrieve_page_quiz_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The data-id of the quiz-block-component */
+                block_id: string;
+                page_id: string;
+                /** @description Project ID */
+                project_id: string;
+                /** @description Workspace slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageQuizStatusRow"][];
+                };
+            };
+            /** @description Authentication credentials were not provided or are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission denied. User lacks required permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     snapshot_page: {
         parameters: {
             query?: never;
@@ -12034,6 +12552,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectMember"];
                 };
+            };
+        };
+    };
+    list_project_quiz_attempts: {
+        parameters: {
+            query?: {
+                /** @description Only attempts on blocks with this data-id */
+                block_id?: string;
+                /** @description Pagination cursor for getting next set of results */
+                cursor?: string;
+                /** @description Only attempts on this page */
+                page_id?: string;
+                /** @description Number of results per page (default: 20, max: 100) */
+                per_page?: number;
+                /** @description Only attempts made at or after this time (ISO 8601) */
+                since?: string;
+                /** @description Only attempts by this user */
+                user_id?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Project ID */
+                project_id: string;
+                /** @description Workspace slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated quiz attempts and confirmations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPageQuizAttemptResponse"];
+                };
+            };
+            /** @description Invalid request data provided */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication credentials were not provided or are invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission denied. User lacks required permissions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The requested resource was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -16552,6 +17136,7 @@ export const groupEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["s
 export const intakeWorkItemStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IntakeWorkItemStatusEnum"]> = [-2, -1, 0, 1, 2];
 export const issuePropertyRelationTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IssuePropertyRelationTypeEnum"]> = ["USER", "ISSUE"];
 export const issueRelationCreateRelationTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IssueRelationCreateRelationTypeEnum"]> = ["blocking", "blocked_by", "duplicate", "relates_to", "start_before", "start_after", "finish_before", "finish_after"];
+export const kind6d1EnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Kind6d1Enum"]> = ["acknowledgement", "quiz"];
 export const moduleStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModuleStatusEnum"]> = ["backlog", "planned", "in-progress", "paused", "completed", "cancelled"];
 export const networkEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["NetworkEnum"]> = [0, 2];
 export const pageAccessEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageAccessEnum"]> = [0, 1];
@@ -16560,6 +17145,7 @@ export const pageApprovalInForceKindEnumValues: ReadonlyArray<FlattenedDeepRequi
 export const pageApprovalStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageApprovalStatusEnum"]> = ["draft", "in_review", "approved", "rejected", "baseline"];
 export const pageClassificationEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageClassificationEnum"]> = ["public", "internal", "confidential", "strictly_confidential"];
 export const pageOwnerKindEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageOwnerKindEnum"]> = ["member", "page", "text"];
+export const pageQuizStatusRowStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PageQuizStatusRowStatusEnum"]> = ["current", "outdated", "missing"];
 export const priorityEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PriorityEnum"]> = ["urgent", "high", "medium", "low", "none"];
 export const propertyTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PropertyTypeEnum"]> = ["TEXT", "DECIMAL", "OPTION", "DATETIME", "BOOLEAN", "RELATION"];
 export const removeTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RemoveTypeEnum"]> = ["unlink", "delete"];

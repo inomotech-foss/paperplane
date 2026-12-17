@@ -20,7 +20,7 @@ from plane.app.serializers.request.page import PAGE_QUERY_PARAMETERS
 from plane.app.permissions import ROLE, WorkspaceEntityPermission
 from plane.app.serializers import PageQuerySerializer
 from plane.db.models import Label, Page, PageIndexEntry, PageLabel, ProjectPage
-from plane.utils import page_metadata
+from plane.utils import page_metadata, page_quiz
 
 # Local imports
 from ..base import BaseAPIView
@@ -92,6 +92,7 @@ class PageQueryEndpoint(BaseAPIView):
             "page-properties": self.page_properties,
             "task-report": self.task_report,
             "decision-report": self.decision_report,
+            "acknowledgement-report": self.acknowledgement_report,
         }.get(kind)
         if handler is None:
             return Response({"error": f"Unknown query kind '{kind}'"}, status=status.HTTP_400_BAD_REQUEST)
@@ -326,6 +327,57 @@ class PageQueryEndpoint(BaseAPIView):
 
     def decision_report(self, request, slug):
         return self._report(request, slug, PageIndexEntry.DECISION)
+
+    def acknowledgement_report(self, request, slug):
+        """Who has confirmed or passed the acknowledgement and quiz blocks of the reported pages.
+
+        One row per page, block and expected person, from the blocks readers
+        see (the version in force, or the body without approvals). A quiz
+        manager of a page gets everyone's row; anyone else only their own.
+        status=incomplete keeps people outdated or missing, complete those current.
+        """
+        has_block = Q(description_html__contains=f"<{page_quiz.BLOCK_TAG}")
+        for version in ("approval__approved_version", "approval__baseline_version"):
+            has_block |= Q(**{f"{version}__description_html__contains": f"<{page_quiz.BLOCK_TAG}"})
+        project_id = Subquery(ProjectPage.objects.filter(page_id=OuterRef("pk")).values("project_id")[:1])
+        order = "updated_at" if request.GET.get("sort") in {"modified", "created"} else "name"
+        if request.GET.get("reverse") == "true":
+            order = f"-{order}"
+        pages = (
+            self._reported_pages(request, slug)
+            .filter(has_block)
+            .annotate(report_project_id=project_id)
+            .order_by(order, "id")
+        )
+
+        wanted = request.GET.get("status")
+        limit = _limit(request)
+        rows = []
+        for page in pages:
+            project = page.report_project_id
+            if project is None:
+                continue
+            context = page_quiz.StatusContext(page, project)
+            only = None if page_quiz.is_manager(request.user.id, page, project) else request.user.id
+            for block in page_quiz.parse_blocks(page_quiz.source_html(page, project)):
+                for row in page_quiz.status_rows(page, project, block.id, context, only_user_id=only):
+                    if wanted == "incomplete" and row["status"] == page_quiz.CURRENT:
+                        continue
+                    if wanted == "complete" and row["status"] != page_quiz.CURRENT:
+                        continue
+                    rows.append(
+                        {
+                            **row,
+                            "page_id": page.id,
+                            "page_name": page.name,
+                            "project_id": project,
+                            "block_id": block.id,
+                            "kind": block.kind,
+                        }
+                    )
+                    if len(rows) >= limit:
+                        return rows
+        return rows
 
     def contributors(self, request, slug):
         rows = (

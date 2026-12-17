@@ -219,6 +219,7 @@ from .page.approval import (
     ProjectPageApproversEndpoint,
     ProjectPageBaselineEndpoint,
 )
+from .page.quiz import PageQuizAttemptsEndpoint, PageQuizEndpoint, PageQuizKeyEndpoint, PageQuizStatusEndpoint
 from .page.mention import PageMentionEndpoint
 from .page.metadata import PageMetadataEndpoint
 from .page.comment import PageCommentViewSet, PageCommentReactionViewSet

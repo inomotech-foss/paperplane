@@ -412,6 +412,15 @@ export const nodeRenderers: NodeRendererRegistry = {
       );
     }
 
+    // Confirmations are live data too; the block names the report rather than listing pages.
+    if (kind === "acknowledgement-report") {
+      return (
+        <View key={ctx.getKey()} style={pdfStyles.embed}>
+          <Text>{labels ? `Acknowledgement report (${labels})` : "Acknowledgement report"}</Text>
+        </View>
+      );
+    }
+
     // The query runs against live data, which a PDF has none of, so name the
     // listing rather than leaving a blank where a block used to be.
     return (
@@ -420,6 +429,42 @@ export const nodeRenderers: NodeRendererRegistry = {
       </View>
     );
   },
+
+  // The questions of a quiz are page content and belong in a controlled document's PDF.
+  // The answer key is not content, so the renderer has nothing to mark a right option with.
+  quizBlockComponent: (node: TipTapNode, children: ReactElement[], ctx: PDFRenderContext): ReactElement => {
+    const questions = node.content?.filter((child) => child.type === CORE_EXTENSIONS.QUIZ_QUESTION).length ?? 0;
+    const passMark = readNumber(node.attrs, "pass-mark");
+    const required = passMark === undefined ? questions : Math.min(passMark, questions);
+    const title = questions > 0 ? `Quiz, pass mark ${required} of ${questions}` : "Acknowledgement";
+    return (
+      <View key={ctx.getKey()} style={pdfStyles.embed}>
+        <Text style={pdfStyles.quizTitle}>{title}</Text>
+        {children}
+      </View>
+    );
+  },
+
+  quizQuestionComponent: (node: TipTapNode, children: ReactElement[], ctx: PDFRenderContext): ReactElement => {
+    const number = readNumber(node.attrs, "_listItemIndex") || 1;
+    const [text, ...options] = children;
+    return (
+      <View key={ctx.getKey()} style={pdfStyles.quizQuestion} wrap={false}>
+        <View style={pdfStyles.quizQuestionText}>
+          <Text style={pdfStyles.quizNumber}>{`${number}.`}</Text>
+          <View style={{ flex: 1 }}>{text}</View>
+        </View>
+        {options}
+      </View>
+    );
+  },
+
+  quizOptionComponent: (_node: TipTapNode, children: ReactElement[], ctx: PDFRenderContext): ReactElement => (
+    <View key={ctx.getKey()} style={pdfStyles.quizOption}>
+      <Text style={pdfStyles.quizMarker}>○</Text>
+      <View style={{ flex: 1 }}>{children}</View>
+    </View>
+  ),
 
   "issue-embed-component": (node: TipTapNode, _children: ReactElement[], ctx: PDFRenderContext): ReactElement => {
     const workItemId = readString(node.attrs, "entity_identifier") || "";
@@ -484,6 +529,8 @@ const renderNodeWithContext = (node: TipTapNode, context: InternalRenderContext)
   const { parentType, nestingLevel, listItemIndex, textAlign, columnWeight, pdfContext } = context;
 
   const isListContainer = node.type === CORE_EXTENSIONS.BULLET_LIST || node.type === CORE_EXTENSIONS.ORDERED_LIST;
+  // questions are numbered like the items of an ordered list
+  const isQuizBlock = node.type === CORE_EXTENSIONS.QUIZ_BLOCK;
   const isColumnsContainer = node.type === CORE_EXTENSIONS.COLUMNS;
 
   let childTextAlign = textAlign;
@@ -524,7 +571,10 @@ const renderNodeWithContext = (node: TipTapNode, context: InternalRenderContext)
         pdfContext,
       };
 
-      if (isListContainer && child.type === CORE_EXTENSIONS.LIST_ITEM) {
+      if (
+        (isListContainer && child.type === CORE_EXTENSIONS.LIST_ITEM) ||
+        (isQuizBlock && child.type === CORE_EXTENSIONS.QUIZ_QUESTION)
+      ) {
         currentListItemIndex++;
         childContext.listItemIndex = currentListItemIndex;
       }

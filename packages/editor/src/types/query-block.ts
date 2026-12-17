@@ -19,6 +19,7 @@ export type TQueryBlockKind =
   | "page-properties"
   | "task-report"
   | "decision-report"
+  | "acknowledgement-report"
   | "include";
 
 export type TQueryBlockScope = "page" | "project" | "workspace";

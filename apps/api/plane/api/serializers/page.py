@@ -8,7 +8,7 @@ from rest_framework import serializers
 # Module imports
 from .base import BaseSerializer
 from plane.db.models import Page
-from plane.utils import page_metadata
+from plane.utils import page_metadata, page_quiz
 from plane.utils.content_validator import validate_html_content
 from plane.utils.page_metadata import CLASSIFICATION_CHOICES, PageMetadataField, PageOwnerSerializer
 
@@ -86,6 +86,8 @@ class PageSerializer(BaseSerializer):
             # Update the data with sanitized HTML if available
             if sanitized_html is not None:
                 data["description_html"] = sanitized_html
+            # quiz nodes need their ids before the live server or a browser sees the body
+            data["description_html"] = page_quiz.ensure_ids(data["description_html"])
 
         return data
 

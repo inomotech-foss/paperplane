@@ -155,6 +155,9 @@ class PageApprovalEvent(AppendOnlyMixin, BaseModel):
     legacy_approved_by = models.CharField(max_length=255, blank=True, default="")
     legacy_approved_at = models.DateField(null=True, blank=True)
     legacy_approved_at_raw = models.CharField(max_length=50, blank=True, default="")
+    # Approved events only: the approver marked the revision an editorial change, so
+    # confirmations of the previous revision (acknowledgement and quiz blocks) carry over.
+    editorial = models.BooleanField(default=False)
 
     # Events are records: AppendOnlyMixin refuses a delete of one event, while
     # BaseModel's delete would soft-delete it. Name the winner explicitly.

@@ -43,6 +43,9 @@ export enum CORE_EXTENSIONS {
   PARAGRAPH = "paragraph",
   PLACEHOLDER = "placeholder",
   QUERY_BLOCK = "query-block-component",
+  QUIZ_BLOCK = "quizBlockComponent",
+  QUIZ_OPTION = "quizOptionComponent",
+  QUIZ_QUESTION = "quizQuestionComponent",
   SIDE_MENU = "editorSideMenu",
   SLASH_COMMANDS = "slash-command",
   STRIKETHROUGH = "strike",
@@ -94,4 +97,8 @@ export const BLOCK_NODE_TYPES = [
   CORE_EXTENSIONS.EMBED,
   CORE_EXTENSIONS.MATH_BLOCK,
   CORE_EXTENSIONS.QUERY_BLOCK,
+  // acknowledgement and quiz blocks: answer keys and attempts refer to these ids
+  CORE_EXTENSIONS.QUIZ_BLOCK,
+  CORE_EXTENSIONS.QUIZ_QUESTION,
+  CORE_EXTENSIONS.QUIZ_OPTION,
 ];

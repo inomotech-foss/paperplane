@@ -9235,6 +9235,370 @@ paths:
               schema:
                 $ref: '#/components/schemas/PageComment'
           description: ''
+  /api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/:
+    get:
+      operationId: list_page_quizzes
+      description: 'The page''s acknowledgement and quiz blocks as readers see them:
+        from the version in force when the project has page approvals, else from the
+        page body. A block without questions is an acknowledgement. Whether the key
+        is complete and how many people are current, outdated or missing are given
+        to quiz managers only (the page owner, project admins and page approvers).'
+      summary: List acknowledgement and quiz blocks
+      parameters:
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        description: Project ID
+        required: true
+        examples:
+          ExampleProjectID:
+            value: 550e8400-e29b-41d4-a716-446655440000
+            summary: Example project ID
+            description: A typical project UUID
+      - in: path
+        name: slug
+        schema:
+          type: string
+        description: Workspace slug
+        required: true
+        examples:
+          ExampleWorkspace:
+            value: my-workspace
+            summary: Example workspace
+            description: A typical workspace slug
+      tags:
+      - Pages
+      security:
+      - ApiKeyAuthentication: []
+      responses:
+        '401':
+          description: Authentication credentials were not provided or are invalid.
+        '403':
+          description: Permission denied. User lacks required permissions.
+        '404':
+          description: The requested resource was not found.
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PageQuizBlock'
+          description: Blocks
+  /api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/attempts/:
+    get:
+      operationId: list_page_quiz_attempts
+      description: 'Confirmations and quiz attempts on one block, newest first: everyone''s
+        for a quiz manager, otherwise the caller''s own. Each names the page version
+        it was made on, its score and the questions answered wrong, never the right
+        options.'
+      summary: List attempts on a block
+      parameters:
+      - in: path
+        name: block_id
+        schema:
+          type: string
+        description: The data-id of the quiz-block-component
+        required: true
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Pagination cursor for getting next set of results
+        examples:
+          NextPageCursor:
+            value: '20:1:0'
+            summary: Next page cursor
+            description: 'Cursor format: ''page_size:page_number:offset'''
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: per_page
+        schema:
+          type: integer
+        description: 'Number of results per page (default: 20, max: 100)'
+        examples:
+          Default:
+            value: 20
+          Maximum:
+            value: 100
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        description: Project ID
+        required: true
+        examples:
+          ExampleProjectID:
+            value: 550e8400-e29b-41d4-a716-446655440000
+            summary: Example project ID
+            description: A typical project UUID
+      - in: path
+        name: slug
+        schema:
+          type: string
+        description: Workspace slug
+        required: true
+        examples:
+          ExampleWorkspace:
+            value: my-workspace
+            summary: Example workspace
+            description: A typical workspace slug
+      tags:
+      - Pages
+      security:
+      - ApiKeyAuthentication: []
+      responses:
+        '401':
+          description: Authentication credentials were not provided or are invalid.
+        '403':
+          description: Permission denied. User lacks required permissions.
+        '404':
+          description: The requested resource was not found.
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPageQuizAttemptResponse'
+              examples:
+                PaginatedPageQuizAttempts:
+                  value:
+                    grouped_by: state
+                    sub_grouped_by: priority
+                    total_count: 150
+                    next_cursor: '20:1:0'
+                    prev_cursor: '20:0:0'
+                    next_page_results: true
+                    prev_page_results: false
+                    count: 20
+                    total_pages: 8
+                    total_results: 150
+                    extra_stats: null
+                    results:
+                    - id: 550e8400-e29b-41d4-a716-446655440000
+                      name: Sample Item
+                      created_at: '2024-01-15T12:00:00Z'
+                  summary: Paginated Page Quiz Attempts
+          description: Paginated quiz attempts and confirmations
+  /api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/key/:
+    get:
+      operationId: retrieve_page_quiz_key
+      description: 'The current settings revision of a block, and whether the key
+        covers every question of the version attempts go to and of the draft. history=true
+        adds every revision. Quiz managers only: the page owner (owned_by), project
+        admins and page approvers.'
+      summary: Retrieve a block's answer key and expected people
+      parameters:
+      - in: path
+        name: block_id
+        schema:
+          type: string
+        description: The data-id of the quiz-block-component
+        required: true
+      - in: query
+        name: history
+        schema:
+          type: boolean
+        description: Also return every earlier revision
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        description: Project ID
+        required: true
+        examples:
+          ExampleProjectID:
+            value: 550e8400-e29b-41d4-a716-446655440000
+            summary: Example project ID
+            description: A typical project UUID
+      - in: path
+        name: slug
+        schema:
+          type: string
+        description: Workspace slug
+        required: true
+        examples:
+          ExampleWorkspace:
+            value: my-workspace
+            summary: Example workspace
+            description: A typical workspace slug
+      tags:
+      - Pages
+      security:
+      - ApiKeyAuthentication: []
+      responses:
+        '401':
+          description: Authentication credentials were not provided or are invalid.
+        '403':
+          description: Permission denied. User lacks required permissions.
+        '404':
+          description: The requested resource was not found.
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageQuizKeyState'
+          description: Settings
+    patch:
+      operationId: set_page_quiz_key
+      description: 'Save a new settings revision. answers maps each question''s data-id
+        to the data-id of its right option; expected_users lists who must confirm
+        or pass (empty: every project member and admin). A field left out keeps its
+        value. The key is not page content: changing it needs no new approval, and
+        it never appears in the page, its versions or its PDF. Quiz managers only:
+        the page owner (owned_by), project admins and page approvers.'
+      summary: Set a block's answer key and expected people
+      parameters:
+      - in: path
+        name: block_id
+        schema:
+          type: string
+        description: The data-id of the quiz-block-component
+        required: true
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        description: Project ID
+        required: true
+        examples:
+          ExampleProjectID:
+            value: 550e8400-e29b-41d4-a716-446655440000
+            summary: Example project ID
+            description: A typical project UUID
+      - in: path
+        name: slug
+        schema:
+          type: string
+        description: Workspace slug
+        required: true
+        examples:
+          ExampleWorkspace:
+            value: my-workspace
+            summary: Example workspace
+            description: A typical workspace slug
+      tags:
+      - Pages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPageQuizKeyUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPageQuizKeyUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPageQuizKeyUpdateRequest'
+      security:
+      - ApiKeyAuthentication: []
+      responses:
+        '401':
+          description: Authentication credentials were not provided or are invalid.
+        '403':
+          description: Permission denied. User lacks required permissions.
+        '404':
+          description: The requested resource was not found.
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageQuizKeyState'
+          description: Saved
+        '400':
+          description: 'Refused: see error_code'
+  /api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/status/:
+    get:
+      operationId: retrieve_page_quiz_status
+      description: 'One row per expected person: current (confirmed or passed on the
+        version in force, or on a revision the approver marked editorial since), outdated
+        (on an earlier version) or missing, with the number of attempts, the best
+        score and the date of the first pass. Expected people are the block''s expected_users,
+        or every project member and admin. Quiz managers only: the page owner (owned_by),
+        project admins and page approvers.'
+      summary: Who has confirmed or passed a block
+      parameters:
+      - in: path
+        name: block_id
+        schema:
+          type: string
+        description: The data-id of the quiz-block-component
+        required: true
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        description: Project ID
+        required: true
+        examples:
+          ExampleProjectID:
+            value: 550e8400-e29b-41d4-a716-446655440000
+            summary: Example project ID
+            description: A typical project UUID
+      - in: path
+        name: slug
+        schema:
+          type: string
+        description: Workspace slug
+        required: true
+        examples:
+          ExampleWorkspace:
+            value: my-workspace
+            summary: Example workspace
+            description: A typical workspace slug
+      tags:
+      - Pages
+      security:
+      - ApiKeyAuthentication: []
+      responses:
+        '401':
+          description: Authentication credentials were not provided or are invalid.
+        '403':
+          description: Permission denied. User lacks required permissions.
+        '404':
+          description: The requested resource was not found.
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PageQuizStatusRow'
+          description: Status
   /api/v1/workspaces/{slug}/projects/{project_id}/pages/{page_id}/snapshot/:
     post:
       operationId: snapshot_page
@@ -9910,6 +10274,118 @@ paths:
       responses:
         '204':
           description: Project member deleted
+  /api/v1/workspaces/{slug}/projects/{project_id}/quiz-attempts/:
+    get:
+      operationId: list_project_quiz_attempts
+      description: Confirmations and quiz attempts on the project's pages, newest
+        first. Project admins and page approvers see every attempt, a page's owner
+        the attempts on that page, everyone their own.
+      summary: List quiz attempts in a project
+      parameters:
+      - in: query
+        name: block_id
+        schema:
+          type: string
+        description: Only attempts on blocks with this data-id
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Pagination cursor for getting next set of results
+        examples:
+          NextPageCursor:
+            value: '20:1:0'
+            summary: Next page cursor
+            description: 'Cursor format: ''page_size:page_number:offset'''
+      - in: query
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        description: Only attempts on this page
+      - in: query
+        name: per_page
+        schema:
+          type: integer
+        description: 'Number of results per page (default: 20, max: 100)'
+        examples:
+          Default:
+            value: 20
+          Maximum:
+            value: 100
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        description: Project ID
+        required: true
+        examples:
+          ExampleProjectID:
+            value: 550e8400-e29b-41d4-a716-446655440000
+            summary: Example project ID
+            description: A typical project UUID
+      - in: query
+        name: since
+        schema:
+          type: string
+          format: date-time
+        description: Only attempts made at or after this time (ISO 8601)
+      - in: path
+        name: slug
+        schema:
+          type: string
+        description: Workspace slug
+        required: true
+        examples:
+          ExampleWorkspace:
+            value: my-workspace
+            summary: Example workspace
+            description: A typical workspace slug
+      - in: query
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        description: Only attempts by this user
+      tags:
+      - Pages
+      security:
+      - ApiKeyAuthentication: []
+      responses:
+        '401':
+          description: Authentication credentials were not provided or are invalid.
+        '403':
+          description: Permission denied. User lacks required permissions.
+        '404':
+          description: The requested resource was not found.
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPageQuizAttemptResponse'
+              examples:
+                PaginatedPageQuizAttempts:
+                  value:
+                    grouped_by: state
+                    sub_grouped_by: priority
+                    total_count: 150
+                    next_cursor: '20:1:0'
+                    prev_cursor: '20:0:0'
+                    next_page_results: true
+                    prev_page_results: false
+                    count: 20
+                    total_pages: 8
+                    total_results: 150
+                    extra_stats: null
+                    results:
+                    - id: 550e8400-e29b-41d4-a716-446655440000
+                      name: Sample Item
+                      created_at: '2024-01-15T12:00:00Z'
+                  summary: Paginated Page Quiz Attempts
+          description: Paginated quiz attempts and confirmations
+        '400':
+          description: Invalid request data provided
   /api/v1/workspaces/{slug}/projects/{project_id}/states/:
     get:
       operationId: list_states
@@ -18614,6 +19090,14 @@ components:
       - intake_forms
       - service_desks
       - work_items
+    Kind6d1Enum:
+      enum:
+      - acknowledgement
+      - quiz
+      type: string
+      description: |-
+        * `acknowledgement` - Acknowledgement
+        * `quiz` - Quiz
     Label:
       type: object
       description: |-
@@ -19223,6 +19707,9 @@ components:
           readOnly: true
           description: For a baselined event, the approval the page recorded before,
             in words; otherwise empty
+        editorial:
+          type: boolean
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -19769,6 +20256,261 @@ components:
           maxLength: 255
       required:
       - kind
+    PageQuizAttempt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        page:
+          type: string
+          format: uuid
+          readOnly: true
+        block_id:
+          type: string
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/Kind6d1Enum'
+          readOnly: true
+        user:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        user_display:
+          type: string
+          readOnly: true
+          description: Name and email at the time, kept when the user is gone
+        version:
+          type: string
+          format: uuid
+          readOnly: true
+          description: The page version the attempt was made on
+        in_force_kind:
+          type: string
+          readOnly: true
+          description: approved or baseline when the version was in force; empty without
+            approvals
+        revision:
+          type: integer
+          readOnly: true
+          nullable: true
+          description: The approval revision of the version (0 for a baseline); null
+            without approvals
+        key_revision:
+          type: integer
+          nullable: true
+          description: The key revision the attempt was marked with
+        answers:
+          readOnly: true
+          description: Question id to the option id chosen; empty for a confirmation
+        wrong:
+          readOnly: true
+          description: Ids of the questions answered wrong. The right options are
+            never returned
+        score:
+          type: integer
+          readOnly: true
+          nullable: true
+        total:
+          type: integer
+          readOnly: true
+          nullable: true
+        pass_mark:
+          type: integer
+          readOnly: true
+          nullable: true
+        passed:
+          type: boolean
+          readOnly: true
+          description: Always true for a confirmation
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PageQuizBlock:
+      type: object
+      properties:
+        block_id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/Kind6d1Enum'
+        question_count:
+          type: integer
+        pass_mark:
+          type: integer
+          nullable: true
+          description: Right answers needed to pass; null when no quiz
+        key_complete:
+          type: boolean
+          nullable: true
+          description: Managers only; null otherwise
+        current:
+          type: integer
+          nullable: true
+          description: People current; managers only
+        outdated:
+          type: integer
+          nullable: true
+          description: People outdated; managers only
+        missing:
+          type: integer
+          nullable: true
+          description: People missing; managers only
+      required:
+      - block_id
+      - current
+      - key_complete
+      - kind
+      - missing
+      - outdated
+      - pass_mark
+      - question_count
+    PageQuizKey:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        block_id:
+          type: string
+          readOnly: true
+        revision:
+          type: integer
+          readOnly: true
+        answers:
+          readOnly: true
+          description: Question id to the id of its right option
+        expected_users:
+          readOnly: true
+          description: Ids of the people who must confirm or pass; empty means every
+            member
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: Who saved this revision
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PageQuizKeyState:
+      type: object
+      properties:
+        block_id:
+          type: string
+        kind:
+          nullable: true
+          description: |-
+            null when the block is gone
+
+            * `acknowledgement` - Acknowledgement
+            * `quiz` - Quiz
+          oneOf:
+          - $ref: '#/components/schemas/Kind6d1Enum'
+          - $ref: '#/components/schemas/NullEnum'
+        key:
+          allOf:
+          - $ref: '#/components/schemas/PageQuizKey'
+          nullable: true
+          description: The current revision; null before the first save
+        key_complete:
+          type: boolean
+          nullable: true
+          description: The key covers every question of the version attempts go to;
+            null for an acknowledgement
+        draft_key_complete:
+          type: boolean
+          nullable: true
+          description: The key covers every question of the current draft; null for
+            an acknowledgement
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/PageQuizKey'
+          description: Every revision, newest first, with history=true
+      required:
+      - block_id
+      - draft_key_complete
+      - history
+      - key
+      - key_complete
+      - kind
+    PageQuizStatusRow:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        user_display:
+          type: string
+        is_active:
+          type: boolean
+          description: Still an active project member or admin
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PageQuizStatusRowStatusEnum'
+          description: |-
+            current: confirmed or passed on the version in force (or an editorial revision since); outdated: on an earlier version; missing: never
+
+            * `current` - Current
+            * `outdated` - Outdated
+            * `missing` - Missing
+        confirmed_version:
+          type: string
+          format: uuid
+          nullable: true
+          description: Version of the latest confirmation or pass
+        confirmed_revision:
+          type: integer
+          nullable: true
+        confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        first_passed_at:
+          type: string
+          format: date-time
+          nullable: true
+        best_score:
+          type: integer
+          nullable: true
+        total:
+          type: integer
+          nullable: true
+        attempts:
+          type: integer
+        last_attempt_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - attempts
+      - best_score
+      - confirmed_at
+      - confirmed_revision
+      - confirmed_version
+      - first_passed_at
+      - is_active
+      - last_attempt_at
+      - status
+      - total
+      - user_display
+      - user_id
+    PageQuizStatusRowStatusEnum:
+      enum:
+      - current
+      - outdated
+      - missing
+      type: string
+      description: |-
+        * `current` - Current
+        * `outdated` - Outdated
+        * `missing` - Missing
     PageRequest:
       type: object
       description: |-
@@ -20915,6 +21657,51 @@ components:
       - total_count
       - total_pages
       - total_results
+    PaginatedPageQuizAttemptResponse:
+      type: object
+      properties:
+        grouped_by:
+          type: string
+          nullable: true
+        sub_grouped_by:
+          type: string
+          nullable: true
+        total_count:
+          type: integer
+        next_cursor:
+          type: string
+        prev_cursor:
+          type: string
+        next_page_results:
+          type: boolean
+        prev_page_results:
+          type: boolean
+        count:
+          type: integer
+        total_pages:
+          type: integer
+        total_results:
+          type: integer
+        extra_stats:
+          type: string
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PageQuizAttempt'
+      required:
+      - count
+      - extra_stats
+      - grouped_by
+      - next_cursor
+      - next_page_results
+      - prev_cursor
+      - prev_page_results
+      - results
+      - sub_grouped_by
+      - total_count
+      - total_pages
+      - total_results
     PaginatedPageResponse:
       type: object
       properties:
@@ -21730,6 +22517,23 @@ components:
           type: string
           nullable: true
           maxLength: 255
+    PatchedPageQuizKeyUpdateRequest:
+      type: object
+      properties:
+        answers:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 1
+          description: 'Question id to the id of its right option. Left out: kept
+            as it was'
+        expected_users:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: 'Users who must confirm or pass; empty means every project
+            member. Left out: kept as it was'
     PatchedPageRequest:
       type: object
       description: |-

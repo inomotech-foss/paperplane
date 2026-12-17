@@ -12,7 +12,7 @@ from .issue import AttachmentAttributesSerializer
 from .user import UserLiteSerializer
 from drf_spectacular.utils import extend_schema_field
 
-from plane.utils import page_metadata
+from plane.utils import page_metadata, page_quiz
 from plane.utils.openapi.fields import typed_json
 from plane.utils.page_metadata import PageMetadataField, PageMetadataSerializer
 from plane.utils.page_order import next_sort_order
@@ -186,7 +186,8 @@ class PageDetailSerializer(PageSerializer):
         fields = PageSerializer.Meta.fields + ["description_html"]
 
     def validate_description_html(self, value):
-        return clean_description_html(value)
+        # quiz nodes need their ids before the live server or a browser sees the body
+        return page_quiz.ensure_ids(clean_description_html(value))
 
 
 class PageUpdateSerializer(PageDetailSerializer):

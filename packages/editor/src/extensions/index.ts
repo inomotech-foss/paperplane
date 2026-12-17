@@ -19,6 +19,7 @@ export * from "./math";
 export * from "./mentions";
 export * from "./page-attachments";
 export * from "./query-block";
+export * from "./quiz-block";
 export * from "./slash-commands";
 export * from "./table";
 export * from "./typography";

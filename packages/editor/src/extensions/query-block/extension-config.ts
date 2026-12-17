@@ -24,6 +24,8 @@ export const QUERY_BLOCK_KINDS: readonly TQueryBlockKind[] = [
   "page-properties",
   "task-report",
   "decision-report",
+  // who has confirmed or passed the acknowledgement and quiz blocks of the pages
+  "acknowledgement-report",
   // the content of the page named by `root-page-id`, shown read-only in place
   "include",
 ];

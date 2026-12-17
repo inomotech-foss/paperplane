@@ -62,12 +62,12 @@ export class PageApprovalService {
     workspaceSlug: string,
     projectId: string,
     pageId: string,
-    data: { comment: string; next_review_date: string | null }
+    data: { comment: string; next_review_date: string | null; editorial?: boolean }
   ): Promise<TPageApprovalStatus> {
     return unwrap(
       apiClient.POST("/api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/approval/approve/", {
         params: pagePath(workspaceSlug, projectId, pageId),
-        body: data,
+        body: { ...data, editorial: data.editorial ?? false },
       })
     );
   }

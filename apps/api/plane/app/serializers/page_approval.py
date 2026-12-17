@@ -186,6 +186,7 @@ class PageApprovalEventSerializer(serializers.ModelSerializer):
             "legacy_approved_at",
             "legacy_approved_at_raw",
             "legacy_note",
+            "editorial",
             "created_at",
         ]
         read_only_fields = fields
@@ -206,6 +207,11 @@ class PageApprovalApproveSerializer(serializers.Serializer):
     comment = serializers.CharField(required=False, allow_blank=True, default="", max_length=5000)
     next_review_date = serializers.DateField(
         required=False, allow_null=True, default=None, help_text="Defaults to a year from now"
+    )
+    editorial = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text="An editorial change: confirmations and passed quizzes of the previous revision stay current",
     )
 
 

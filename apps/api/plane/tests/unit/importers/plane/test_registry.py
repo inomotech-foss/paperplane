@@ -18,6 +18,8 @@ NOT_FROM_PLANE = {
     "page_approvals",
     "page_approval_events",
     "page_approvers",
+    "page_quiz_keys",
+    "page_quiz_attempts",
     "data_upgrades",
 }
 

@@ -28,6 +28,10 @@ from plane.app.views import (
     ProjectPageApprovalRegisterEndpoint,
     ProjectPageApproversEndpoint,
     ProjectPageBaselineEndpoint,
+    PageQuizAttemptsEndpoint,
+    PageQuizEndpoint,
+    PageQuizKeyEndpoint,
+    PageQuizStatusEndpoint,
 )
 
 urlpatterns = [
@@ -202,5 +206,26 @@ urlpatterns = [
         "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/approval/events/",
         PageApprovalEventsEndpoint.as_view(),
         name="page-approval-events",
+    ),
+    # acknowledgement and quiz blocks
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/quizzes/<str:block_id>/",
+        PageQuizEndpoint.as_view(),
+        name="page-quiz",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/quizzes/<str:block_id>/attempts/",
+        PageQuizAttemptsEndpoint.as_view(),
+        name="page-quiz-attempts",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/quizzes/<str:block_id>/status/",
+        PageQuizStatusEndpoint.as_view(),
+        name="page-quiz-status",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/quizzes/<str:block_id>/key/",
+        PageQuizKeyEndpoint.as_view(),
+        name="page-quiz-key",
     ),
 ]

@@ -281,6 +281,19 @@ def test_status_tells_an_eligible_approver_they_can_decide(workspace, project, p
     assert (data["can_decide"], data["decision_blocked_reason"], data["is_approver"]) == (True, None, True)
 
 
+def test_an_approval_can_be_marked_editorial(workspace, project, page, author, approver):
+    """Confirmations of acknowledgement and quiz blocks carry over an editorial revision (plane.utils.page_quiz)."""
+    submit(client_for(author), workspace, project, page)
+
+    documented(approve(client_for(approver), workspace, project, page, editorial=True))
+
+    event = PageApprovalEvent.objects.get(page=page, action="approved")
+    assert event.editorial is True
+    events = documented(client_for(author).get(url(workspace, project, page, "events")))
+    assert [item["editorial"] for item in events if item["action"] == "approved"] == [True]
+    assert PageApprovalEvent.objects.get(page=page, action="submitted").editorial is False
+
+
 # --- approvals need a person -------------------------------------------------------
 
 

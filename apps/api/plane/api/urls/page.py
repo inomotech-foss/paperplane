@@ -18,6 +18,11 @@ from plane.api.views import (
     PageApprovalRegisterAPIEndpoint,
     PageApprovalReviewDateAPIEndpoint,
     PageApprovalSubmitAPIEndpoint,
+    PageQuizAttemptsAPIEndpoint,
+    PageQuizKeyAPIEndpoint,
+    PageQuizListAPIEndpoint,
+    PageQuizStatusAPIEndpoint,
+    ProjectQuizAttemptsAPIEndpoint,
 )
 
 urlpatterns = [
@@ -86,5 +91,31 @@ urlpatterns = [
         "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/approval/events/",
         PageApprovalEventsAPIEndpoint.as_view(http_method_names=["get"]),
         name="page-approval-events",
+    ),
+    # Acknowledgement and quiz blocks. There is no way to confirm or take a quiz here: that needs a person in the app.
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/quiz-attempts/",
+        ProjectQuizAttemptsAPIEndpoint.as_view(http_method_names=["get"]),
+        name="project-quiz-attempts",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/quizzes/",
+        PageQuizListAPIEndpoint.as_view(http_method_names=["get"]),
+        name="page-quizzes",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/quizzes/<str:block_id>/attempts/",
+        PageQuizAttemptsAPIEndpoint.as_view(http_method_names=["get"]),
+        name="page-quiz-attempts",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/quizzes/<str:block_id>/status/",
+        PageQuizStatusAPIEndpoint.as_view(http_method_names=["get"]),
+        name="page-quiz-status",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/pages/<uuid:page_id>/quizzes/<str:block_id>/key/",
+        PageQuizKeyAPIEndpoint.as_view(http_method_names=["get", "patch"]),
+        name="page-quiz-key",
     ),
 ]

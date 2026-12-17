@@ -5308,6 +5308,7 @@ paths:
         schema:
           type: string
           enum:
+          - acknowledgement-report
           - by-label
           - contributors
           - decision-report
@@ -5381,7 +5382,8 @@ paths:
           enum:
           - complete
           - incomplete
-        description: Only complete or incomplete tasks, for task-report
+        description: Only complete or incomplete tasks for task-report; for acknowledgement-report,
+          incomplete keeps people outdated or missing and complete those current
       tags:
       - workspaces
       security:
@@ -15031,6 +15033,305 @@ paths:
           description: ''
         '400':
           description: Invalid parent or anchor, or the page is archived
+  /api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/:
+    get:
+      operationId: workspaces_projects_pages_quizzes_retrieve
+      parameters:
+      - in: path
+        name: block_id
+        schema:
+          type: string
+        description: The data-id of the quiz-block-component
+        required: true
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageQuizState'
+          description: ''
+        '404':
+          description: 'Refused: see error_code'
+  /api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/attempts/:
+    get:
+      operationId: workspaces_projects_pages_quizzes_attempts_retrieve
+      parameters:
+      - in: path
+        name: block_id
+        schema:
+          type: string
+        description: The data-id of the quiz-block-component
+        required: true
+      - in: query
+        name: cursor
+        schema:
+          type: string
+        description: Pagination cursor for getting next set of results
+        examples:
+          NextPageCursor:
+            value: '20:1:0'
+            summary: Next page cursor
+            description: 'Cursor format: ''page_size:page_number:offset'''
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: per_page
+        schema:
+          type: integer
+        description: 'Number of results per page (default: 20, max: 100)'
+        examples:
+          Default:
+            value: 20
+          Maximum:
+            value: 100
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPageQuizAttemptList'
+          description: ''
+    post:
+      operationId: workspaces_projects_pages_quizzes_attempts_create
+      parameters:
+      - in: path
+        name: block_id
+        schema:
+          type: string
+        description: The data-id of the quiz-block-component
+        required: true
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PageQuizAttemptRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PageQuizAttemptRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PageQuizAttemptRequestRequest'
+      security:
+      - sessionAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageQuizAttempt'
+          description: ''
+        '400':
+          description: 'Refused: see error_code'
+        '403':
+          description: 'Refused: see error_code'
+        '404':
+          description: 'Refused: see error_code'
+        '409':
+          description: 'Refused: see error_code'
+  /api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/key/:
+    get:
+      operationId: workspaces_projects_pages_quizzes_key_retrieve
+      parameters:
+      - in: path
+        name: block_id
+        schema:
+          type: string
+        description: The data-id of the quiz-block-component
+        required: true
+      - in: query
+        name: history
+        schema:
+          type: boolean
+        description: Also return every earlier revision of the settings
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageQuizKeyState'
+          description: ''
+        '403':
+          description: 'Refused: see error_code'
+    put:
+      operationId: workspaces_projects_pages_quizzes_key_update
+      parameters:
+      - in: path
+        name: block_id
+        schema:
+          type: string
+        description: The data-id of the quiz-block-component
+        required: true
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PageQuizKeyUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PageQuizKeyUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PageQuizKeyUpdateRequest'
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageQuizKeyState'
+          description: ''
+        '400':
+          description: 'Refused: see error_code'
+        '403':
+          description: 'Refused: see error_code'
+  /api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/quizzes/{block_id}/status/:
+    get:
+      operationId: workspaces_projects_pages_quizzes_status_list
+      parameters:
+      - in: path
+        name: block_id
+        schema:
+          type: string
+        description: The data-id of the quiz-block-component
+        required: true
+      - in: path
+        name: page_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PageQuizStatusRow'
+          description: ''
+        '403':
+          description: 'Refused: see error_code'
   /api/workspaces/{slug}/projects/{project_id}/pages/{page_id}/versions/:
     get:
       operationId: workspaces_projects_pages_versions_retrieve
@@ -27515,6 +27816,14 @@ components:
       - project
       - actor
       - actor_detail
+    Kind6d1Enum:
+      enum:
+      - acknowledgement
+      - quiz
+      type: string
+      description: |-
+        * `acknowledgement` - Acknowledgement
+        * `quiz` - Quiz
     Label:
       type: object
       properties:
@@ -28810,6 +29119,11 @@ components:
           format: date
           nullable: true
           description: Defaults to a year from now
+        editorial:
+          type: boolean
+          default: false
+          description: 'An editorial change: confirmations and passed quizzes of the
+            previous revision stay current'
     PageApprovalEvent:
       type: object
       properties:
@@ -28866,6 +29180,9 @@ components:
           readOnly: true
           description: For a baselined event, the approval the page recorded before,
             in words; otherwise empty
+        editorial:
+          type: boolean
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -28884,6 +29201,7 @@ components:
       - legacy_approved_at
       - legacy_approved_at_raw
       - legacy_note
+      - editorial
       - created_at
     PageApprovalEventActionEnum:
       enum:
@@ -30132,6 +30450,15 @@ components:
           description: Every page whose parent or sort order changed
       required:
       - pages
+    PageQueryAcknowledgements:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PageQuizReportRow'
+      required:
+      - results
     PageQueryContributor:
       type: object
       properties:
@@ -30232,6 +30559,7 @@ components:
       - $ref: '#/components/schemas/PageQueryLabels'
       - $ref: '#/components/schemas/PageQueryReport'
       - $ref: '#/components/schemas/PageQueryContributors'
+      - $ref: '#/components/schemas/PageQueryAcknowledgements'
     PageQueryRow:
       type: object
       properties:
@@ -30289,6 +30617,414 @@ components:
       - parent
       - owned_by
       - updated_at
+    PageQuizAttempt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        page:
+          type: string
+          format: uuid
+          readOnly: true
+        block_id:
+          type: string
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/Kind6d1Enum'
+          readOnly: true
+        user:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        user_display:
+          type: string
+          readOnly: true
+          description: Name and email at the time, kept when the user is gone
+        version:
+          type: string
+          format: uuid
+          readOnly: true
+          description: The page version the attempt was made on
+        in_force_kind:
+          type: string
+          readOnly: true
+          description: approved or baseline when the version was in force; empty without
+            approvals
+        revision:
+          type: integer
+          readOnly: true
+          nullable: true
+          description: The approval revision of the version (0 for a baseline); null
+            without approvals
+        key_revision:
+          type: integer
+          nullable: true
+          description: The key revision the attempt was marked with
+        answers:
+          readOnly: true
+          description: Question id to the option id chosen; empty for a confirmation
+        wrong:
+          readOnly: true
+          description: Ids of the questions answered wrong. The right options are
+            never returned
+        score:
+          type: integer
+          readOnly: true
+          nullable: true
+        total:
+          type: integer
+          readOnly: true
+          nullable: true
+        pass_mark:
+          type: integer
+          readOnly: true
+          nullable: true
+        passed:
+          type: boolean
+          readOnly: true
+          description: Always true for a confirmation
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - page
+      - block_id
+      - kind
+      - user
+      - user_display
+      - version
+      - in_force_kind
+      - revision
+      - key_revision
+      - answers
+      - wrong
+      - score
+      - total
+      - pass_mark
+      - passed
+      - created_at
+    PageQuizAttemptRequestRequest:
+      type: object
+      properties:
+        version_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The version the person saw. With approvals on it must be the
+            version in force
+        answers:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 1
+          description: Question id to option id, one per question. Leave out for an
+            acknowledgement
+    PageQuizKey:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        block_id:
+          type: string
+          readOnly: true
+        revision:
+          type: integer
+          readOnly: true
+        answers:
+          readOnly: true
+          description: Question id to the id of its right option
+        expected_users:
+          readOnly: true
+          description: Ids of the people who must confirm or pass; empty means every
+            member
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: Who saved this revision
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - block_id
+      - revision
+      - answers
+      - expected_users
+      - created_by
+      - created_at
+    PageQuizKeyState:
+      type: object
+      properties:
+        block_id:
+          type: string
+        kind:
+          nullable: true
+          description: |-
+            null when the block is gone
+
+            * `acknowledgement` - Acknowledgement
+            * `quiz` - Quiz
+          oneOf:
+          - $ref: '#/components/schemas/Kind6d1Enum'
+          - $ref: '#/components/schemas/NullEnum'
+        key:
+          allOf:
+          - $ref: '#/components/schemas/PageQuizKey'
+          nullable: true
+          description: The current revision; null before the first save
+        key_complete:
+          type: boolean
+          nullable: true
+          description: The key covers every question of the version attempts go to;
+            null for an acknowledgement
+        draft_key_complete:
+          type: boolean
+          nullable: true
+          description: The key covers every question of the current draft; null for
+            an acknowledgement
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/PageQuizKey'
+          description: Every revision, newest first, with history=true
+      required:
+      - block_id
+      - kind
+      - key
+      - key_complete
+      - draft_key_complete
+      - history
+    PageQuizKeyUpdateRequest:
+      type: object
+      properties:
+        answers:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 1
+          description: 'Question id to the id of its right option. Left out: kept
+            as it was'
+        expected_users:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: 'Users who must confirm or pass; empty means every project
+            member. Left out: kept as it was'
+    PageQuizReportRow:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        user_display:
+          type: string
+        is_active:
+          type: boolean
+          description: Still an active project member or admin
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusC72Enum'
+          description: |-
+            current: confirmed or passed on the version in force (or an editorial revision since); outdated: on an earlier version; missing: never
+
+            * `current` - Current
+            * `outdated` - Outdated
+            * `missing` - Missing
+        confirmed_version:
+          type: string
+          format: uuid
+          nullable: true
+          description: Version of the latest confirmation or pass
+        confirmed_revision:
+          type: integer
+          nullable: true
+        confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        first_passed_at:
+          type: string
+          format: date-time
+          nullable: true
+        best_score:
+          type: integer
+          nullable: true
+        total:
+          type: integer
+          nullable: true
+        attempts:
+          type: integer
+        last_attempt_at:
+          type: string
+          format: date-time
+          nullable: true
+        page_id:
+          type: string
+          format: uuid
+        page_name:
+          type: string
+        project_id:
+          type: string
+          format: uuid
+          nullable: true
+        block_id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/Kind6d1Enum'
+      required:
+      - user_id
+      - user_display
+      - is_active
+      - status
+      - confirmed_version
+      - confirmed_revision
+      - confirmed_at
+      - first_passed_at
+      - best_score
+      - total
+      - attempts
+      - last_attempt_at
+      - page_id
+      - page_name
+      - project_id
+      - block_id
+      - kind
+    PageQuizState:
+      type: object
+      properties:
+        block_id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/Kind6d1Enum'
+        question_count:
+          type: integer
+        pass_mark:
+          type: integer
+          nullable: true
+        in_version:
+          type: boolean
+          description: The block is in the version attempts go to; false for a block
+            only in the draft
+        version_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: 'The version attempts go to: the version in force, or the one
+            holding the current body'
+        in_force_kind:
+          type: string
+        revision:
+          type: integer
+          nullable: true
+        can_take:
+          type: boolean
+        take_blocked_reason:
+          type: string
+          nullable: true
+          description: Error code of why can_take is false
+        can_manage:
+          type: boolean
+          description: May see everyone's results and the answer key
+        key_complete:
+          type: boolean
+          nullable: true
+          description: Managers only; null otherwise
+        my_status:
+          allOf:
+          - $ref: '#/components/schemas/PageQuizStatusRow'
+          nullable: true
+        my_last_attempt:
+          allOf:
+          - $ref: '#/components/schemas/PageQuizAttempt'
+          nullable: true
+      required:
+      - block_id
+      - kind
+      - question_count
+      - pass_mark
+      - in_version
+      - version_id
+      - in_force_kind
+      - revision
+      - can_take
+      - take_blocked_reason
+      - can_manage
+      - key_complete
+      - my_status
+      - my_last_attempt
+    PageQuizStatusRow:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        user_display:
+          type: string
+        is_active:
+          type: boolean
+          description: Still an active project member or admin
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusC72Enum'
+          description: |-
+            current: confirmed or passed on the version in force (or an editorial revision since); outdated: on an earlier version; missing: never
+
+            * `current` - Current
+            * `outdated` - Outdated
+            * `missing` - Missing
+        confirmed_version:
+          type: string
+          format: uuid
+          nullable: true
+          description: Version of the latest confirmation or pass
+        confirmed_revision:
+          type: integer
+          nullable: true
+        confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        first_passed_at:
+          type: string
+          format: date-time
+          nullable: true
+        best_score:
+          type: integer
+          nullable: true
+        total:
+          type: integer
+          nullable: true
+        attempts:
+          type: integer
+        last_attempt_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - user_id
+      - user_display
+      - is_active
+      - status
+      - confirmed_version
+      - confirmed_revision
+      - confirmed_at
+      - first_passed_at
+      - best_score
+      - total
+      - attempts
+      - last_attempt_at
     PageRecentVisit:
       type: object
       properties:
@@ -30998,6 +31734,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Notification'
+        grouped_by:
+          type: string
+          nullable: true
+          maxLength: 0
+        sub_grouped_by:
+          type: string
+          nullable: true
+          maxLength: 0
+        total_count:
+          type: integer
+        next_cursor:
+          type: string
+        prev_cursor:
+          type: string
+        next_page_results:
+          type: boolean
+        prev_page_results:
+          type: boolean
+        count:
+          type: integer
+        total_pages:
+          type: integer
+        total_results:
+          type: integer
+        extra_stats:
+          nullable: true
+      required:
+      - results
+      - grouped_by
+      - sub_grouped_by
+      - total_count
+      - next_cursor
+      - prev_cursor
+      - next_page_results
+      - prev_page_results
+      - count
+      - total_pages
+      - total_results
+      - extra_stats
+    PaginatedPageQuizAttemptList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PageQuizAttempt'
         grouped_by:
           type: string
           nullable: true
@@ -35473,6 +36255,16 @@ components:
       required:
       - color
       - name
+    StatusC72Enum:
+      enum:
+      - current
+      - outdated
+      - missing
+      type: string
+      description: |-
+        * `current` - Current
+        * `outdated` - Outdated
+        * `missing` - Missing
     Sticky:
       type: object
       properties:
