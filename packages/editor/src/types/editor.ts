@@ -37,6 +37,7 @@ import type {
   TMentionHandler,
   TPageAttachmentsHandler,
   TQueryBlockHandler,
+  TQuizBlockHandler,
   TRealtimeConfig,
   TServerHandler,
   TUserDetails,
@@ -84,6 +85,8 @@ export type TEditorCommands =
   | "math-inline"
   | "math-block"
   | "query-block"
+  | "acknowledgement"
+  | "quiz"
   | TExtendedEditorCommands;
 
 export type TCommandExtraProps = {
@@ -214,6 +217,7 @@ export type IEditorProps = {
   onTransaction?: () => void;
   pageAttachmentsHandler?: TPageAttachmentsHandler;
   queryBlockHandler?: TQueryBlockHandler;
+  quizBlockHandler?: TQuizBlockHandler;
   placeholder?: string | ((isFocused: boolean, value: string) => string);
   showPlaceholderOnEmpty?: boolean;
   tabIndex?: number;

@@ -26,4 +26,10 @@ describe("toPageQuery", () => {
     expect(toPageQuery({ kind: "recent", scope: "workspace" }).scope).toBeUndefined();
     expect(() => toPageQuery({ kind: "everything" })).toThrow("Unknown page query kind");
   });
+
+  it("accepts the acknowledgement report with its status filter", () => {
+    const query = toPageQuery({ kind: "acknowledgement-report", scope: "project", status: "incomplete" });
+    expect(query.kind).toBe("acknowledgement-report");
+    expect(query.status).toBe("incomplete");
+  });
 });

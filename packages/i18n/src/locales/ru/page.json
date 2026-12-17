@@ -195,7 +195,8 @@
       "search": "Нет страниц, соответствующих запросу",
       "labels": "Используемых меток пока нет",
       "tasks": "Задач пока нет",
-      "decisions": "Решения пока не записаны"
+      "decisions": "Решения пока не записаны",
+      "acknowledgements": "Nobody is expected to confirm these pages yet"
     },
     "unknown_user": "Неизвестный пользователь",
     "page_count": "{count, plural, one {# страница} few {# страницы} many {# страниц} other {# страницы}}",
@@ -237,5 +238,99 @@
       "has_approval_history": "Есть история утверждений",
       "locked": "Заблокирована"
     }
+  },
+  "page_quiz_block": {
+    "acknowledgement_heading": "Acknowledgement",
+    "quiz_heading": "Quiz · pass mark {passMark} of {total}",
+    "pass_mark": "Pass mark",
+    "pass_mark_of": "of {total}",
+    "add_question": "Add question",
+    "loading": "Loading",
+    "error": "Could not load this block",
+    "not_saved": "This block opens for confirmations once the page is saved.",
+    "confirm": "I confirm",
+    "take": "Take the quiz",
+    "take_again": "Take again",
+    "preview": "Preview. Attempts are recorded against the version in force.",
+    "view_in_force": "View the version in force",
+    "confirmed_toast": "Your confirmation is recorded.",
+    "submit_failed": "Could not record your answers.",
+    "untitled_question": "Untitled question",
+    "untitled_option": "Option {number}",
+    "unanswered": "{count, plural, one {# question unanswered} other {# questions unanswered}}",
+    "submit": "Submit answers",
+    "try_again": "Try again",
+    "blocked": {
+      "version_not_in_force": "Nothing is in force yet. Confirmations open once the page is approved.",
+      "not_in_version": "This block is not in the version in force yet.",
+      "key_incomplete": "The quiz opens once a quiz manager has set the answer key.",
+      "page_frozen": "This page is a snapshot. Take this on the source page.",
+      "page_archived": "This page is archived and takes no confirmations.",
+      "human_session_required": "Confirmations need a person signed in to Paperplane.",
+      "not_a_participant": "Only project members can confirm or take a quiz.",
+      "unknown": "You cannot confirm this right now."
+    },
+    "reader": {
+      "confirmed": "You confirmed this on {date}.",
+      "confirmed_revision": "You confirmed revision {revision} on {date}.",
+      "passed": "You passed on {date} with {score} of {total}.",
+      "passed_revision": "You passed revision {revision} on {date} with {score} of {total}.",
+      "outdated_confirm": "You confirmed an earlier version of this page. Please confirm again.",
+      "outdated_confirm_revision": "You confirmed revision {old}; this page is now revision {current}. Please confirm again.",
+      "outdated_quiz": "You passed an earlier version of this page. Please take the quiz again.",
+      "outdated_quiz_revision": "You passed revision {old}; this page is now revision {current}. Please take the quiz again.",
+      "not_passed": "Not passed, {score} of {total}. Try again.",
+      "wrong_questions": "{count, plural, one {Question {numbers} was answered wrong.} other {Questions {numbers} were answered wrong.}}"
+    },
+    "result": {
+      "passed": "Passed with {score} of {total}.",
+      "failed": "Not passed: {score} of {total}, {passMark} needed. The questions marked wrong need another look.",
+      "wrong": "Wrong"
+    },
+    "status": {
+      "current": "Current",
+      "outdated": "Outdated",
+      "missing": "Missing"
+    },
+    "manage": {
+      "key": "Answer key",
+      "people": "Expected people",
+      "key_incomplete": "The answer key does not cover every question of the version readers take."
+    },
+    "results": {
+      "summary": "{current} current, {outdated} outdated, {missing} missing",
+      "show": "Show results",
+      "hide": "Hide results",
+      "empty": "Nobody is expected to confirm yet.",
+      "error": "Could not load the results",
+      "person": "Person",
+      "status": "Status",
+      "confirmed_at": "Confirmed",
+      "first_passed_at": "First passed",
+      "best_score": "Best score",
+      "attempts": "Attempts",
+      "last_attempt_at": "Last attempt",
+      "inactive": "inactive",
+      "revision": "Rev {revision}"
+    },
+    "key": {
+      "description": "Not part of the page. Only the page owner, project admins and approvers see it, and every save is a new revision.",
+      "revision": "Revision {revision}, saved on {date} by {name}",
+      "no_revision": "Not set yet",
+      "people": "Expected people",
+      "people_placeholder": "Every project member",
+      "people_hint": "Leave empty to expect every project member.",
+      "draft_incomplete": "The key does not cover every question of the draft.",
+      "in_force_incomplete": "The key does not cover every question of the version in force.",
+      "not_saved": "Wait until the page is saved to set this answer.",
+      "uncovered": "{count, plural, one {Question {numbers} has no answer} other {Questions {numbers} have no answer}}",
+      "saved": "Settings saved.",
+      "save_failed": "Could not save the settings.",
+      "load_failed": "Could not load the settings."
+    }
+  },
+  "page_approval_editorial": {
+    "label": "Editorial change, confirmations carry over",
+    "description": "Confirmations and passed quizzes of the previous revision stay current."
   }
 }

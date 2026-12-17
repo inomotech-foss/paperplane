@@ -102,8 +102,9 @@ export class PageApprovalStore {
 
   submit = async (comment: string) => this.act(service.submit(...this.ids(), comment));
 
-  approve = async (comment: string, nextReviewDate: string | null) =>
-    this.act(service.approve(...this.ids(), { comment, next_review_date: nextReviewDate }));
+  /** An editorial approval keeps the confirmations and passed quizzes of the previous revision current. */
+  approve = async (comment: string, nextReviewDate: string | null, editorial = false) =>
+    this.act(service.approve(...this.ids(), { comment, next_review_date: nextReviewDate, editorial }));
 
   reject = async (comment: string) => this.act(service.reject(...this.ids(), comment));
 

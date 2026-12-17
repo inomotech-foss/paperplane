@@ -3,4 +3,6 @@
  * See the LICENSE file for details.
  */
 
+export * from "./extension";
 export * from "./extension-config";
+export * from "./helpers";

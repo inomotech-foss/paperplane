@@ -41,6 +41,7 @@ const props = (
   fileHandler,
   pageAttachmentsHandler: { renderComponent: renderNothing },
   queryBlockHandler: { renderComponent: renderNothing },
+  quizBlockHandler: { renderComponent: renderNothing },
   workItemEmbedHandler: { renderComponent: renderNothing },
   disabledExtensions: [],
   flaggedExtensions: [],

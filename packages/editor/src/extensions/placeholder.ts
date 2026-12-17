@@ -66,10 +66,16 @@ export const CustomPlaceholderExtension = (args: TArgs) => {
   const { placeholder, showPlaceholderOnEmpty = false } = args;
 
   return LivePlaceholder.configure({
-    placeholder: ({ editor, node }) => {
+    placeholder: ({ editor, node, pos }) => {
       if (!editor.isEditable) return "";
 
       if (node.type.name === CORE_EXTENSIONS.HEADING) return `Heading ${node.attrs.level}`;
+
+      // what an empty paragraph of a quiz is for
+      const { doc } = editor.state;
+      const parentType = pos <= doc.content.size ? doc.resolve(pos).parent.type.name : undefined;
+      if (parentType === CORE_EXTENSIONS.QUIZ_QUESTION) return "Question";
+      if (parentType === CORE_EXTENSIONS.QUIZ_OPTION) return "Option";
 
       const isUploadInProgress = editor.storage.utility?.uploadInProgress;
 

@@ -16,8 +16,11 @@ import { Logo } from "@plane/blocks/emoji-icon-picker";
 import type { TQueryBlockHandlerProps } from "@plane/editor";
 import { calculateTimeAgo, getFileURL, getPageName } from "@plane/utils";
 // components
+import { DataTable } from "@/components/common/data-table";
+import type { DataTableColumn } from "@/components/common/data-table";
 import { PageChildPagesTree } from "@/components/pages/editor/child-pages-block";
 import { PageIncludeBlock } from "@/components/pages/editor/include-block";
+import { quizStatusColumns } from "@/components/pages/quiz/results";
 import { SubPageItem } from "@/components/pages/sub-page-item";
 // hooks
 import type { EPageStoreType } from "@/hooks/store";
@@ -25,7 +28,13 @@ import { usePageStore } from "@/hooks/store";
 import { useMember } from "@/hooks/store/use-member";
 // services
 import { PageQueryService } from "@/services/page";
-import type { TPageQueryContributor, TPageQueryLabel, TPageQueryReportItem, TPageQueryResult } from "@/services/page";
+import type {
+  TPageQueryAcknowledgement,
+  TPageQueryContributor,
+  TPageQueryLabel,
+  TPageQueryReportItem,
+  TPageQueryResult,
+} from "@/services/page";
 // store
 import type { TPageInstance } from "@/store/pages/base-page";
 
@@ -392,6 +401,67 @@ const ReportQuery = observer(function ReportQuery(props: Props) {
   );
 });
 
+/** The page a report row belongs to, linked like the other report rows. */
+const acknowledgementPageColumn = (
+  workspaceSlug: string,
+  title: string
+): DataTableColumn<TPageQueryAcknowledgement> => ({
+  key: "page",
+  content: title,
+  tdRender: (row) =>
+    row.project_id ? (
+      <Link href={`/${workspaceSlug}/projects/${row.project_id}/pages/${row.page_id}`} className="hover:underline">
+        {getPageName(row.page_name)}
+      </Link>
+    ) : (
+      getPageName(row.page_name)
+    ),
+});
+
+/**
+ * Who has confirmed or passed the acknowledgement and quiz blocks of the pages in scope: one row
+ * per page, block and person. The server leaves only the reader's own rows on pages they do not
+ * manage, and `status` keeps the open (outdated or missing) or the done rows.
+ */
+const AcknowledgementReportQuery = observer(function AcknowledgementReportQuery(props: Props) {
+  const { labels, limit, page, reverse, rootPageId, scope, sort, status } = props;
+  const { workspaceSlug } = useParams();
+  const { t } = useTranslation();
+
+  const slug = workspaceSlug?.toString();
+  const params = {
+    kind: "acknowledgement-report",
+    scope,
+    project_id: page.project_ids?.[0],
+    root_page_id: rootPageId,
+    labels: labels.length > 0 ? labels.join(",") : undefined,
+    status,
+    limit,
+    sort,
+    reverse: reverse ? "true" : undefined,
+  };
+
+  const { data, isLoading, error } = useSWR<TPageQueryAcknowledgement[], unknown>(
+    slug ? ["PAGE_QUERY", slug, JSON.stringify(params)] : null,
+    slug ? () => pageQueryService.queryAcknowledgements(slug, params) : null
+  );
+
+  if (isLoading) return <Empty message={t("page_query_block.loading")} />;
+  if (error) return <Empty message={t("page_query_block.error")} />;
+  if (!data || data.length === 0) return <Empty message={t("page_query_block.empty_state.acknowledgements")} />;
+
+  return (
+    <DataTable
+      columns={[
+        acknowledgementPageColumn(slug ?? "", t("page_query_block.columns.title")),
+        ...quizStatusColumns<TPageQueryAcknowledgement>(t, "mixed"),
+      ]}
+      data={data}
+      keyExtractor={(row) => `${row.page_id}-${row.block_id}-${row.user_id}`}
+    />
+  );
+});
+
 /** Matches in the current page's subtree, answered by the store. */
 const SubtreeSearchResults = observer(function SubtreeSearchResults(props: {
   query: string;
@@ -510,6 +580,8 @@ export const PageQueryBlock = observer(function PageQueryBlock(props: Props) {
     case "task-report":
     case "decision-report":
       return <ReportQuery {...props} />;
+    case "acknowledgement-report":
+      return <AcknowledgementReportQuery {...props} />;
     case "contributors":
       return <ContributorsQuery {...props} />;
     case "search":

@@ -9,5 +9,6 @@ export * from "./page-comment.service";
 export * from "./page-approval.service";
 export * from "./page-metadata.service";
 export * from "./page-query.service";
+export * from "./page-quiz.service";
 export * from "./project-page-version.service";
 export * from "./project-page.service";
