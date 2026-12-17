@@ -156,6 +156,10 @@ class PageApprovalEvent(AppendOnlyMixin, BaseModel):
     legacy_approved_at = models.DateField(null=True, blank=True)
     legacy_approved_at_raw = models.CharField(max_length=50, blank=True, default="")
 
+    # Events are records: AppendOnlyMixin refuses a delete of one event, while
+    # BaseModel's delete would soft-delete it. Name the winner explicitly.
+    delete = AppendOnlyMixin.delete
+
     class Meta:
         verbose_name = "Page Approval Event"
         verbose_name_plural = "Page Approval Events"
