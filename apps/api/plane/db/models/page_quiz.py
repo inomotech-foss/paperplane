@@ -22,37 +22,12 @@ and RESTRICT on versions and keys, so neither can be removed under them.
 from django.conf import settings
 from django.db import models
 
+from plane.db.mixins import AppendOnlyMixin
+
 from .base import BaseModel
 
 
-class _AppendOnly:
-    """Rows are records: written once, never changed. Deleting the page still removes them, in bulk.
-
-    The one change allowed is the soft delete the page's deletion cascades to
-    its rows (bgtasks.deletion_task saves each row with deleted_at set), so
-    they come back when the page is restored.
-    """
-
-    MUTABLE_FIELDS = {"deleted_at", "updated_at", "updated_by_id"}
-
-    def save(self, *args, **kwargs):
-        if not self._state.adding:
-            stored = type(self).all_objects.filter(pk=self.pk).values().first()
-            changed = [
-                field.attname
-                for field in self._meta.concrete_fields
-                if field.attname not in self.MUTABLE_FIELDS
-                and (stored is None or stored[field.attname] != getattr(self, field.attname))
-            ]
-            if changed:
-                raise ValueError(f"{type(self).__name__} rows cannot be changed")
-        super().save(*args, **kwargs)
-
-    def delete(self, *args, **kwargs):
-        raise ValueError(f"{type(self).__name__} rows cannot be deleted")
-
-
-class PageQuizKey(_AppendOnly, BaseModel):
+class PageQuizKey(AppendOnlyMixin, BaseModel):
     """One revision of a block's settings: the answer key and the people expected to take it.
 
     Not page content: changing it needs no new approval. created_by and
@@ -71,6 +46,10 @@ class PageQuizKey(_AppendOnly, BaseModel):
     # ids of the users who must confirm or pass; empty means every project member (role member or admin)
     expected_users = models.JSONField(default=list, blank=True)
 
+    # Records: AppendOnlyMixin refuses a delete of one row, while BaseModel's
+    # delete would soft-delete it. Name the winner explicitly.
+    delete = AppendOnlyMixin.delete
+
     class Meta:
         verbose_name = "Page Quiz Key"
         verbose_name_plural = "Page Quiz Keys"
@@ -84,7 +63,7 @@ class PageQuizKey(_AppendOnly, BaseModel):
         return f"{self.page_id} {self.block_id} rev {self.revision}"
 
 
-class PageQuizAttempt(_AppendOnly, BaseModel):
+class PageQuizAttempt(AppendOnlyMixin, BaseModel):
     """A confirmation (acknowledgement block) or a marked attempt (quiz block)."""
 
     ACKNOWLEDGEMENT = "acknowledgement"
@@ -118,6 +97,10 @@ class PageQuizAttempt(_AppendOnly, BaseModel):
     pass_mark = models.PositiveSmallIntegerField(null=True, blank=True)
     # true for every acknowledgement
     passed = models.BooleanField()
+
+    # Records: AppendOnlyMixin refuses a delete of one row, while BaseModel's
+    # delete would soft-delete it. Name the winner explicitly.
+    delete = AppendOnlyMixin.delete
 
     class Meta:
         verbose_name = "Page Quiz Attempt"
