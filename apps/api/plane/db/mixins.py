@@ -247,3 +247,29 @@ class ChangeTrackerMixin:
         """
         self._original_values = {}
         self._track_fields()
+
+
+class AppendOnlyMixin:
+    """Rows are records: written once, never changed or deleted one by one.
+
+    The one change allowed is the soft delete marker. The soft delete of the
+    row they belong to (a page, a project) cascades to them by saving each row
+    with deleted_at set (bgtasks.deletion_task), and a restore brings them
+    back. A hard delete of what they belong to still removes them, in bulk.
+    """
+
+    MUTABLE_FIELDS = frozenset({"deleted_at", "updated_at", "updated_by_id"})
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            stored = type(self).all_objects.filter(pk=self.pk).values().first()
+            if stored is None or any(
+                stored[field.attname] != getattr(self, field.attname)
+                for field in self._meta.concrete_fields
+                if field.attname not in self.MUTABLE_FIELDS
+            ):
+                raise ValueError(f"{self._meta.verbose_name_plural} cannot be changed")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args: Any, **kwargs: Any) -> None:
+        raise ValueError(f"{self._meta.verbose_name_plural} cannot be deleted")

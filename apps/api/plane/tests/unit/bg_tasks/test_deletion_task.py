@@ -5,7 +5,7 @@ import pytest
 from django.conf import settings
 from django.utils import timezone
 
-from plane.bgtasks.deletion_task import hard_delete, soft_delete_related_objects
+from plane.bgtasks.deletion_task import hard_delete, restore_related_objects, soft_delete_related_objects
 from plane.db.models import (
     DeployBoard,
     Intake,
@@ -13,10 +13,17 @@ from plane.db.models import (
     IssueActivity,
     IssueComment,
     IssueType,
+    Page,
+    PageApproval,
+    PageApprovalEvent,
+    PageVersion,
     Project,
+    ProjectMember,
+    ProjectPage,
     ServiceDeskConfig,
     Workspace,
 )
+from plane.utils import page_approval
 from plane.utils.issue_type import link_starter_type
 
 
@@ -154,3 +161,99 @@ def test_a_cascade_stamps_rows_with_the_deleted_rows_timestamp(workspace):
     stamp = Issue.all_objects.get(pk=issue.pk).deleted_at
     assert Issue.all_objects.get(pk=child.pk).deleted_at == stamp
     assert IssueComment.all_objects.get(pk=comment.pk).deleted_at == stamp
+
+
+def approval_page(workspace, user, identifier="DOCS"):
+    project = Project.objects.create(
+        name=identifier, identifier=identifier, workspace=workspace, is_page_approval_enabled=True
+    )
+    page = Page.objects.create(name="Policy", workspace=workspace, owned_by=user, description_html="<p>v1</p>")
+    ProjectPage.objects.create(workspace=workspace, project=project, page=page)
+    ProjectMember.objects.create(workspace=workspace, project=project, member=user, role=20)
+    page_approval.submit(page, project.id, user)
+    page_approval.set_review_date(page, project.id, user, timezone.now().date())
+    return project, page
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+def test_a_page_soft_delete_cascades_to_its_approval_events_and_everything_else(workspace, create_user):
+    project, page = approval_page(workspace, create_user)
+    events = list(PageApprovalEvent.objects.filter(page=page).values_list("pk", flat=True))
+    content = PageApprovalEvent.objects.filter(page=page).values("action", "comment", "version_id", "actor_id")
+    before = list(content)
+    assert len(events) == 2
+    Page.all_objects.filter(pk=page.pk).update(deleted_at=long_ago())
+
+    soft_delete_related_objects("db", "page", page.pk)
+
+    stamp = Page.all_objects.get(pk=page.pk).deleted_at
+    assert PageApproval.all_objects.get(page=page).deleted_at == stamp
+    assert set(PageVersion.all_objects.filter(page=page).values_list("deleted_at", flat=True)) == {stamp}
+    assert ProjectPage.all_objects.get(page=page).deleted_at == stamp
+    assert set(PageApprovalEvent.all_objects.filter(pk__in=events).values_list("deleted_at", flat=True)) == {stamp}
+    # only the soft delete marker changed
+    assert list(PageApprovalEvent.all_objects.filter(pk__in=events).values(*before[0])) == before
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+def test_approval_events_come_back_when_their_page_is_restored(workspace, create_user):
+    project, page = approval_page(workspace, create_user)
+    Page.all_objects.filter(pk=page.pk).update(deleted_at=timezone.now())
+    soft_delete_related_objects("db", "page", page.pk)
+    since = Page.all_objects.get(pk=page.pk).deleted_at
+    Page.all_objects.filter(pk=page.pk).update(deleted_at=None)
+
+    restore_related_objects(Page, [page.pk], since)
+
+    assert PageApprovalEvent.objects.filter(page=page).count() == 2
+    assert PageApproval.objects.filter(page=page).exists()
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+def test_a_project_soft_delete_cascades_to_its_approval_events(workspace, create_user):
+    project, page = approval_page(workspace, create_user)
+    Project.all_objects.filter(pk=project.pk).update(deleted_at=timezone.now())
+
+    soft_delete_related_objects("db", "project", project.pk)
+
+    assert not PageApprovalEvent.objects.filter(project=project).exists()
+    assert PageApprovalEvent.all_objects.filter(project=project).count() == 2
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+def test_the_nightly_purge_removes_a_deleted_pages_approval_events(workspace, create_user):
+    project, page = approval_page(workspace, create_user)
+    Page.all_objects.filter(pk=page.pk).update(deleted_at=long_ago())
+    soft_delete_related_objects("db", "page", page.pk)
+
+    hard_delete()
+
+    assert not Page.all_objects.filter(pk=page.pk).exists()
+    assert not PageApprovalEvent.all_objects.filter(page_id=page.pk).exists()
+    assert not PageApproval.all_objects.filter(page_id=page.pk).exists()
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+def test_a_relation_that_cannot_cascade_is_logged_and_the_others_still_do(workspace, create_user, monkeypatch, caplog):
+    project, page = approval_page(workspace, create_user)
+
+    def refuse(self, *args, **kwargs):
+        raise ValueError("refused")
+
+    monkeypatch.setattr(PageApproval, "save", refuse)
+    Page.all_objects.filter(pk=page.pk).update(deleted_at=timezone.now())
+
+    with caplog.at_level("ERROR", logger="plane.worker"):
+        soft_delete_related_objects("db", "page", page.pk)
+
+    assert PageApproval.all_objects.get(page=page).deleted_at is None
+    assert not PageApprovalEvent.objects.filter(page=page).exists()
+    assert not PageVersion.objects.filter(page=page).exists()
+    [record] = [r for r in caplog.records if r.name == "plane.worker"]
+    assert "could not cascade to approval" in record.getMessage()
+    assert record.exc_info is not None
