@@ -235,15 +235,23 @@ def parse_table_rows(property_obj, raw):
 MAX_DISPLAY = 500
 
 
-def table_display(rows):
+def table_display(rows, columns=()):
     """The rows as one short text, for activities and plain lists.
 
-    Each row shows its values in column order, so a changed cell changes the text.
+    Each row shows its values in the order of the columns (the database keeps the keys of a
+    row in its own order), so a changed cell changes the text.
     """
     rows = rows or []
     if not rows:
         return None
-    text = "; ".join(" | ".join(str(value) for value in row.values()) for row in rows)
+    keys = [column["key"] for column in columns if isinstance(column, dict) and "key" in column]
+
+    def cells(row):
+        ordered = [row[key] for key in keys if key in row]
+        ordered += [value for key, value in row.items() if key not in keys]
+        return " | ".join(str(value) for value in ordered)
+
+    text = "; ".join(cells(row) for row in rows)
     if len(text) > MAX_DISPLAY:
         text = text[: MAX_DISPLAY - 1] + "\u2026"
     count = len(rows)

@@ -143,7 +143,7 @@ def value_to_json(value):
         from plane.utils.property_table import table_display
 
         rows = value.value_json or []
-        return rows, table_display(rows)
+        return rows, table_display(rows, (value.property.settings or {}).get("columns") or ())
     if property_type in OPTION_PROPERTY_TYPES:
         json_value = str(value.value_option_id) if value.value_option_id else None
         display = value.value_option.name if value.value_option_id else None

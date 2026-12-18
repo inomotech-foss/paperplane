@@ -173,6 +173,10 @@ class TestTablePropertyValues:
 
         response = api_key_client.get(url)
         assert response.data["values"][str(line_items.id)] == expected
+        assert response.data["display"][str(line_items.id)] == (
+            "2 rows: OLU-ASW | Licences 2026 | licences | 450 | 68.90 | 31005.00; "
+            "Licences 2026, second batch | 450 | 63.6 | 28620.0"
+        )
         value = IssuePropertyValue.objects.get(issue=issue, property=line_items)
         assert value.value_json == expected
 

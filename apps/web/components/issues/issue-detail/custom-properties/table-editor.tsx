@@ -128,7 +128,7 @@ function TableCell(props: TCellProps) {
         <input
           type="text"
           aria-label={column.name}
-          className={CELL_CLASS}
+          className={cn(CELL_CLASS, "min-w-48")}
           value={text}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
@@ -288,7 +288,7 @@ export function TableValueDialog(props: TTableValueDialogProps) {
               size="sm"
               stretch="auto"
               loading={isSaving}
-              label={t("common.save")}
+              label={t("save")}
               onClick={() => void handleSave()}
             />
           )}
