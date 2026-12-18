@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { AlignLeft, Calendar, CheckSquare, ChevronDownSquare, Hash, Layers, UserCircle2 } from "lucide-react";
+import { AlignLeft, Calendar, CheckSquare, ChevronDownSquare, Hash, Layers, Table2, UserCircle2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 // plane imports
 import type { TIssueCustomPropertyType } from "@plane/types";
@@ -16,6 +16,7 @@ const PROPERTY_TYPE_ICONS: Record<TIssueCustomPropertyType, LucideIcon> = {
   DATETIME: Calendar,
   BOOLEAN: CheckSquare,
   RELATION: UserCircle2,
+  TABLE: Table2,
 };
 
 type TCustomPropertyIconProps = {

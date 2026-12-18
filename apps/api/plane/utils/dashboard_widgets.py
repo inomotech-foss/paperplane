@@ -197,6 +197,10 @@ def _validate_dimension(dimension, properties, slug, field_name):
         return {"field": f"{ANCESTOR_PREFIX}{type_id}"}
     if field.startswith(PROPERTY_PREFIX):
         property_obj = _property_reference(field, properties, field_name)
+        if property_obj.property_type == PropertyTypeChoices.TABLE:
+            raise WidgetDefinitionError(
+                f"'{property_obj.display_name}' is a table, so it cannot group a chart", field=field_name
+            )
         normalised = {"field": f"{PROPERTY_PREFIX}{property_obj.id}"}
         if property_obj.property_type == PropertyTypeChoices.DATETIME:
             normalised["bucket"] = bucket or DEFAULT_BUCKET

@@ -11,6 +11,7 @@ import { useParams } from "next/navigation";
 import { useTranslation } from "@plane/i18n";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { IIssueDisplayProperties, TIssueCustomProperty, TIssueCustomPropertyValue } from "@plane/types";
+import { isTableRows } from "@plane/types";
 import { renderFormattedDate } from "@plane/utils";
 // components
 import { getOptionsProperty, isWorkItemReferenceProperty } from "@/components/custom-properties/derivation";
@@ -61,6 +62,10 @@ export const useFormatCustomPropertyValue = () => {
         return workItem
           ? `${getProjectIdentifierById(workItem.project_id) ?? ""}-${workItem.sequence_id} ${workItem.name}`
           : undefined;
+      }
+      case "TABLE": {
+        if (!isTableRows(value) || value.length === 0) return undefined;
+        return t("work_item_custom_properties.table.rows", { count: value.length });
       }
       default:
         return String(value);

@@ -139,6 +139,11 @@ def value_to_json(value):
     query-free.
     """
     property_type = value.property.property_type
+    if property_type == PropertyTypeChoices.TABLE:
+        from plane.utils.property_table import table_display
+
+        rows = value.value_json or []
+        return rows, table_display(rows)
     if property_type in OPTION_PROPERTY_TYPES:
         json_value = str(value.value_option_id) if value.value_option_id else None
         display = value.value_option.name if value.value_option_id else None
@@ -221,6 +226,12 @@ def build_value_rows(issue, property_obj, raw):
         return []
 
     property_type = property_obj.property_type
+    if property_type == PropertyTypeChoices.TABLE:
+        from plane.utils.property_table import parse_table_rows
+
+        rows = parse_table_rows(property_obj, raw)
+        return [IssuePropertyValue(**base, value_json=rows)] if rows else []
+
     if property_obj.is_multi_option:
         raw_values = raw if isinstance(raw, list) else [raw]
         options = []
@@ -372,6 +383,8 @@ def build_issue_property_filters(query_params, slug, project_id):
             "property_values__property_id": property_id,
             "property_values__deleted_at__isnull": True,
         }
+        if property_obj.property_type == PropertyTypeChoices.TABLE:
+            return None, f"Table property '{property_obj.display_name}' cannot be filtered by value"
         try:
             if operator in ("gt", "lt"):
                 if property_obj.property_type != PropertyTypeChoices.DECIMAL:
@@ -461,6 +474,8 @@ def build_custom_property_condition_q(property_obj, operator, raw):
     (DECIMAL only) and `range` (DECIMAL or DATETIME, two values).
     Raises ValueError on invalid operator/value combinations.
     """
+    if property_obj.property_type == PropertyTypeChoices.TABLE:
+        raise PropertyValueError(f"Table property '{property_obj.display_name}' cannot be filtered by value")
     base_kwargs = {
         "property_values__property_id": property_obj.id,
         "property_values__deleted_at__isnull": True,
@@ -545,6 +560,7 @@ CUSTOM_PROPERTY_LOOKUPS_BY_TYPE = {
     PropertyTypeChoices.DATETIME: frozenset({"exact", "gt", "gte", "lt", "lte", "range", "isnull"}),
     PropertyTypeChoices.BOOLEAN: frozenset({"exact", "isnull"}),
     PropertyTypeChoices.RELATION: frozenset({"exact", "in", "isnull"}),
+    PropertyTypeChoices.TABLE: frozenset({"isnull"}),
 }
 
 

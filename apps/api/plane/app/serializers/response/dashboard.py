@@ -57,7 +57,10 @@ class DashboardTypeSerializer(serializers.Serializer):
 class DashboardPropertySerializer(serializers.Serializer):
     id = serializers.UUIDField()
     name = serializers.CharField()
-    property_type = serializers.ChoiceField(choices=PropertyTypeChoices.choices)
+    # a table property is never offered for a chart
+    property_type = serializers.ChoiceField(
+        choices=[choice for choice in PropertyTypeChoices.choices if choice[0] != PropertyTypeChoices.TABLE]
+    )
     is_multi = serializers.BooleanField()
     project_id = serializers.UUIDField()
     project_name = serializers.CharField()

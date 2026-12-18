@@ -159,6 +159,9 @@ def validate_derivation(project_id, attrs, instance=None):
         if becomes_computed and dependents_of(instance):
             raise DerivationConfigError("Other properties are derived from this one; it has to stay a source")
 
+    if property_type == PropertyTypeChoices.TABLE and derivation != PropertyDerivationChoices.NONE:
+        raise DerivationConfigError("A table property holds the rows people enter; it cannot be derived")
+
     if derivation in (PropertyDerivationChoices.LOOKUP, PropertyDerivationChoices.ROLLUP) and get("is_required"):
         raise DerivationConfigError("A looked up or rolled up property cannot be required")
 

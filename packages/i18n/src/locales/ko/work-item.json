@@ -471,7 +471,8 @@
       "decimal": "숫자",
       "datetime": "날짜",
       "relation": "멤버",
-      "work_item": "작업 항목"
+      "work_item": "작업 항목",
+      "table": "Table"
     },
     "display": {
       "label": "Custom fields"
@@ -539,6 +540,25 @@
         "count_true": "선택된 수",
         "percent_true": "선택 비율"
       }
+    },
+    "table": {
+      "rows": "{count} rows",
+      "empty": "No rows",
+      "edit": "Edit rows",
+      "add_row": "Add row",
+      "delete_row": "Delete row",
+      "total": "Total",
+      "columns": "Columns",
+      "add_column": "Add column",
+      "column_name": "Column name",
+      "required": "Required",
+      "options_placeholder": "Options, separated by commas",
+      "computed": "Computed",
+      "entered": "Entered",
+      "times": "×",
+      "remove_column": "Remove column",
+      "computed_readonly": "Computed from the other columns",
+      "needs_columns": "Add at least one column, each with a name"
     }
   },
   "work_item_query": {

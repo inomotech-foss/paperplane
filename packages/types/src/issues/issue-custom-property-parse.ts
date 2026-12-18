@@ -8,6 +8,8 @@ import type {
   TBulkIssueCustomPropertyValues,
   TIssueCustomProperty,
   TIssueCustomPropertyDerivationConfig,
+  TIssueCustomPropertyTableColumn,
+  TIssueCustomPropertyTableRow,
   TIssueCustomPropertyValue,
   TIssueCustomPropertyValueMap,
   TIssueCustomPropertyValuesResponse,
@@ -36,12 +38,42 @@ export function parseDerivationConfig(value: unknown): TIssueCustomPropertyDeriv
   return {};
 }
 
+const tableColumnSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  type: z.enum(["TEXT", "DECIMAL", "DATETIME", "BOOLEAN", "OPTION"]),
+  required: z.boolean().default(false),
+  options: z.array(z.string()).optional(),
+  formula: z.object({ multiply: z.array(z.string()) }).optional(),
+});
+
+/** The columns of a TABLE property; the backend validates them, so a bad one is left out. */
+export function getTableColumns(property: Pick<TIssueCustomProperty, "settings">): TIssueCustomPropertyTableColumn[] {
+  const columns = property.settings["columns"];
+  if (!Array.isArray(columns)) return [];
+  const parsed: TIssueCustomPropertyTableColumn[] = [];
+  for (const column of columns) {
+    const result = tableColumnSchema.safeParse(column);
+    if (!result.success) continue;
+    const { options, formula, ...rest } = result.data;
+    parsed.push({ ...rest, ...(options ? { options } : {}), ...(formula ? { formula } : {}) });
+  }
+  return parsed;
+}
+
+export const isTableRow = (value: unknown): value is TIssueCustomPropertyTableRow =>
+  isRecord(value) && Object.values(value).every((cell) => typeof cell === "string" || typeof cell === "boolean");
+
+export const isTableRows = (value: unknown): value is TIssueCustomPropertyTableRow[] =>
+  Array.isArray(value) && value.every((row) => isTableRow(row));
+
 export const isIssueCustomPropertyValue = (value: unknown): value is TIssueCustomPropertyValue =>
   value === null ||
   typeof value === "string" ||
   typeof value === "number" ||
   typeof value === "boolean" ||
-  isStringArray(value);
+  isStringArray(value) ||
+  isTableRows(value);
 
 /** Keeps the entries whose value has a shape the client can show. */
 export function parsePropertyValueMap(value: unknown): TIssueCustomPropertyValueMap {

@@ -11,6 +11,7 @@ import { Switch } from "@makeplane/propel/components/switch";
 import { DateSelect } from "@plane/blocks/property-select";
 import type { SelectVariant } from "@plane/blocks/select";
 import type { TIssueCustomProperty, TIssueCustomPropertyValue } from "@plane/types";
+import { isStringArray } from "@plane/types";
 import { cn, getDate, renderFormattedPayloadDate } from "@plane/utils";
 // components
 import { isComputedProperty } from "@/components/custom-properties/derivation";
@@ -18,6 +19,7 @@ import { MemberSelect } from "@/components/dropdowns/member/member-select";
 // local imports
 import { CustomPropertyDerivedValue } from "./derived-value";
 import { CustomPropertyOptionSelect } from "./option-select";
+import { TableValueEditor } from "./table-editor";
 
 type TCustomPropertyValueEditorProps = {
   property: TIssueCustomProperty;
@@ -112,7 +114,7 @@ function OptionValueEditor(props: TTypedEditorProps) {
     return (
       <CustomPropertyOptionSelect
         property={property}
-        value={Array.isArray(value) ? value : []}
+        value={isStringArray(value) ? value : []}
         onChange={(selected) => onChange(selected)}
         multiple
         disabled={disabled}
@@ -181,6 +183,11 @@ function RelationValueEditor(props: TTypedEditorProps) {
   );
 }
 
+function TableEditor(props: TTypedEditorProps) {
+  const { property, value, onChange, disabled } = props;
+  return <TableValueEditor property={property} value={value} onChange={onChange} disabled={disabled} />;
+}
+
 const VALUE_EDITORS: Partial<
   Record<TIssueCustomProperty["property_type"], (props: TTypedEditorProps) => React.ReactNode>
 > = {
@@ -190,6 +197,7 @@ const VALUE_EDITORS: Partial<
   DATETIME: DateTimeValueEditor,
   BOOLEAN: BooleanValueEditor,
   RELATION: RelationValueEditor,
+  TABLE: TableEditor,
 };
 
 export function CustomPropertyValueEditor(props: TCustomPropertyValueEditorProps) {
