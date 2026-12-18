@@ -21,6 +21,7 @@ NOT_FROM_PLANE = {
     "page_quiz_keys",
     "page_quiz_attempts",
     "data_upgrades",
+    "issue_locks",
 }
 
 
