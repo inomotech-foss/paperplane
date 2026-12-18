@@ -37,6 +37,9 @@ python manage.py provision_workspace
 # Reconcile the chart-managed OAuth application from the environment
 python manage.py provision_oauth_application
 
+# Reconcile the chart-declared service users and their API tokens
+python manage.py provision_service_users
+
 # Create the default bucket
 python manage.py create_bucket
 

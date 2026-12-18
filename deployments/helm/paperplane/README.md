@@ -749,6 +749,43 @@ user at startup and the owner field grants no permissions of its own. Do not
 delete that bot account: the owner foreign key cascades, so removing it would
 delete the workspace with it.
 
+### Service users
+
+`provision.serviceUsers` declares bot accounts that other systems use through
+the API. At every API start each one is created or brought back in line: a bot
+user with no usable password, a member of the workspace and of the listed
+projects, holding exactly the API token in its `tokenFile`. The token is read
+from a mounted file, so it can come from the same secret the other system
+reads, and nobody copies it by hand. Changing the file rotates it on the next
+start. Tokens the account was given by other means are left alone, and an
+account an entry no longer lists is kept.
+
+```yaml
+provision:
+  workspace:
+    slug: inomo
+  serviceUsers:
+    - name: marmot
+      projects: [ISFUN]
+      tokenFile: /mnt/secrets-store/marmot-token
+api:
+  extraVolumes:
+    - name: service-users
+      csi:
+        driver: secrets-store.csi.k8s.io
+        readOnly: true
+        volumeAttributes:
+          secretProviderClass: paperplane-service-users
+  extraVolumeMounts:
+    - name: service-users
+      mountPath: /mnt/secrets-store
+      readOnly: true
+```
+
+A project listed before it exists is skipped with a warning and joined on a
+later start. An email that belongs to a person's account is refused, so an
+entry can never take over a human login.
+
 ### Outgoing email through Microsoft 365
 
 Set `provision.email.transport: ms365` to send all email through Microsoft

@@ -402,6 +402,22 @@ provision:
     # Same as auth.oidc.files, for EMAIL_FROM and the MS365_* keys.
     files: {}
 
+  # Bot accounts other systems use through the API, created at every API start
+  # with their memberships and API token. Nobody signs in as one. The token is
+  # read from a mounted file (api.extraVolumes/extraVolumeMounts), so it can
+  # live in the same secret the other system reads; change the file to rotate
+  # it. Removing an entry leaves the account in place.
+  #   serviceUsers:
+  #     - name: marmot                     # username, 2-39 of a-z 0-9 - _
+  #       displayName: Marmot              # defaults to name
+  #       email: marmot@service.internal   # defaults to <name>@service.internal
+  #       workspace: ""                    # defaults to workspace.slug
+  #       workspaceRole: 15                # 20 admin, 15 member, 5 guest
+  #       projects: [ISFUN]                # project identifiers to join
+  #       projectRole: 15
+  #       tokenFile: /mnt/secrets-store/marmot-token   # 32+ characters
+  serviceUsers: []
+
 env:
 
   # NEXT_PUBLIC_DEPLOY_URL:  ""
