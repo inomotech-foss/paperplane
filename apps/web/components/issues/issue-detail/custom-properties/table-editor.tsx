@@ -32,19 +32,20 @@ import { computeFormula, formatTableDecimal, getTableRows, sumColumn } from "./t
 import type { TDraftRow } from "./table-math";
 
 /** The rows as the API takes them: empty cells and computed columns left out. */
-const toRows = (columns: TIssueCustomPropertyTableColumn[], drafts: TDraftRow[]): TIssueCustomPropertyTableRow[] =>
-  drafts
-    .map((draft) => {
-      const row: TIssueCustomPropertyTableRow = {};
-      for (const column of columns) {
-        if (column.formula) continue;
-        const cell = draft[column.key];
-        if (typeof cell === "boolean") row[column.key] = cell;
-        else if (typeof cell === "string" && cell.trim() !== "") row[column.key] = cell.trim();
-      }
-      return row;
-    })
-    .filter((row) => Object.keys(row).length > 0);
+const toRows = (columns: TIssueCustomPropertyTableColumn[], drafts: TDraftRow[]): TIssueCustomPropertyTableRow[] => {
+  const rows: TIssueCustomPropertyTableRow[] = [];
+  for (const draft of drafts) {
+    const row: TIssueCustomPropertyTableRow = {};
+    for (const column of columns) {
+      if (column.formula) continue;
+      const cell = draft[column.key];
+      if (typeof cell === "boolean") row[column.key] = cell;
+      else if (typeof cell === "string" && cell.trim() !== "") row[column.key] = cell.trim();
+    }
+    if (Object.keys(row).length > 0) rows.push(row);
+  }
+  return rows;
+};
 
 type TCellProps = {
   column: TIssueCustomPropertyTableColumn;
@@ -156,6 +157,12 @@ export function TableValueDialog(props: TTableValueDialogProps) {
   );
   const nextId = useRef(rows.length);
   const drafts = rows.map((row) => row.cells);
+
+  const addRow = () => {
+    const id = nextId.current;
+    nextId.current += 1;
+    setRows((current) => [...current, { id, cells: {} }]);
+  };
   const [isSaving, setIsSaving] = useState(false);
 
   const setCell = (index: number, key: string, cell: string | boolean) =>
@@ -246,7 +253,9 @@ export function TableValueDialog(props: TTableValueDialogProps) {
                               : null}
                         </td>
                       ))}
-                      <td aria-hidden="true" />
+                      <td>
+                        <span className="sr-only">{t("work_item_custom_properties.table.total")}</span>
+                      </td>
                     </tr>
                   </tfoot>
                 )}
@@ -265,7 +274,7 @@ export function TableValueDialog(props: TTableValueDialogProps) {
                   stretch="auto"
                   icon={<Plus className="size-3.5" />}
                   label={t("work_item_custom_properties.table.add_row")}
-                  onClick={() => setRows((current) => [...current, { id: nextId.current++, cells: {} }])}
+                  onClick={addRow}
                 />
               </div>
             )}
@@ -303,10 +312,11 @@ export function TableValueEditor(props: TTableValueEditorProps) {
   const [isOpen, setIsOpen] = useState(false);
   const rows = getTableRows(value);
   const columns = getTableColumns(property);
-  const totals = columns
-    .filter((column) => column.formula)
-    .map((column) => formatTableDecimal(sumColumn(column, rows)))
-    .filter((total) => total !== "");
+  const totals: string[] = [];
+  for (const column of columns) {
+    const total = column.formula ? formatTableDecimal(sumColumn(column, rows)) : "";
+    if (total !== "") totals.push(total);
+  }
   const summary =
     rows.length === 0
       ? t("work_item_custom_properties.table.empty")

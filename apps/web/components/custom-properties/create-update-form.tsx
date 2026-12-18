@@ -14,14 +14,18 @@ import { Input, InputGroup } from "@makeplane/propel/components/input";
 import { Logo } from "@plane/blocks/emoji-icon-picker";
 import { Select } from "@plane/blocks/select";
 import { setToast } from "@plane/blocks/toast";
-import type { TIssueCustomProperty, TIssueCustomPropertyType, TLogoProps } from "@plane/types";
-import { getTableColumns, isOneOf, ISSUE_CUSTOM_PROPERTY_TYPES, readField } from "@plane/types";
+import type {
+  TIssueCustomProperty,
+  TIssueCustomPropertyTableColumn,
+  TIssueCustomPropertyType,
+  TLogoProps,
+} from "@plane/types";
+import { isOneOf, ISSUE_CUSTOM_PROPERTY_TYPES, readField } from "@plane/types";
 // local imports
 import { CustomPropertyIcon } from "@/components/issues/issue-detail/custom-properties/property-icon";
 import { useIssueTypes } from "@/hooks/store/use-issue-types";
 import { DerivationSettings } from "./derivation-settings";
-import { TableColumnsEditor, toApiColumns, toColumnDrafts } from "./table-columns";
-import type { TTableColumnDraft } from "./table-columns";
+import { TableColumnsEditor, useTableColumnsDraft } from "./table-columns";
 import { useDerivationDraft } from "./use-derivation-draft";
 import { getApiErrorBody, getApiErrorMessage } from "@/helpers/error.helper";
 import type { TPropertyCreateBody, TPropertyUpdateBody } from "@/services/issue";
@@ -52,6 +56,14 @@ const getSaveErrorMessage = (error: unknown): string | undefined => {
   return (typeof derivationError === "string" ? derivationError : undefined) ?? getApiErrorMessage(error);
 };
 
+/** Where the values come from: a table brings its columns, any other type its derivation. */
+const getValueSource = (
+  isTable: boolean,
+  columns: TIssueCustomPropertyTableColumn[] | undefined,
+  draft: Pick<ReturnType<typeof useDerivationDraft>, "derivation" | "derivationConfig">
+): TPropertyUpdateBody =>
+  isTable ? { settings: { columns } } : { derivation: draft.derivation, derivation_config: draft.derivationConfig };
+
 export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCustomPropertyForm(
   props: TCreateUpdateCustomPropertyFormProps
 ) {
@@ -67,9 +79,7 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
   const [propertyType, setPropertyType] = useState<TIssueCustomPropertyType>(propertyToUpdate?.property_type ?? "TEXT");
   const [issueType, setIssueType] = useState<string | null>(propertyToUpdate?.issue_type ?? null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [columns, setColumns] = useState<TTableColumnDraft[]>(() =>
-    propertyToUpdate ? toColumnDrafts(getTableColumns(propertyToUpdate)) : []
-  );
+  const table = useTableColumnsDraft(propertyToUpdate);
   // derived values
   const issueTypes = getActiveProjectIssueTypes(projectId?.toString()) ?? [];
   const selectedIssueType = getIssueTypeById(issueType);
@@ -84,18 +94,14 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
 
   const resolved = draft.resolveType(propertyType);
   const isTable = resolved.type === "TABLE";
-  const apiColumns = isTable ? toApiColumns(columns) : undefined;
-  const isComplete = isTable ? apiColumns !== undefined : draft.isComplete;
+  const isComplete = isTable ? table.apiColumns !== undefined : draft.isComplete;
 
   const handleSubmit = async () => {
     const trimmedName = displayName.trim();
     if (!trimmedName || !isComplete) return;
     setIsSubmitting(true);
     try {
-      // a table brings its columns; any other type where its values come from
-      const source = isTable
-        ? { settings: { columns: apiColumns } }
-        : { derivation: draft.derivation, derivation_config: draft.derivationConfig };
+      const source = getValueSource(isTable, table.apiColumns, draft);
       if (isUpdating)
         await operationsCallbacks.updateProperty(propertyToUpdate.id, {
           display_name: trimmedName,
@@ -217,8 +223,13 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
         />
       </div>
 
-      {isTable && <TableColumnsEditor columns={columns} onChange={setColumns} incomplete={apiColumns === undefined} />}
-      {!isTable && (
+      {isTable ? (
+        <TableColumnsEditor
+          columns={table.columns}
+          onChange={table.setColumns}
+          incomplete={table.apiColumns === undefined}
+        />
+      ) : (
         <DerivationSettings
           derivation={draft.derivation}
           onDerivationChange={draft.setDerivation}

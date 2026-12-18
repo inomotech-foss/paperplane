@@ -4,12 +4,17 @@
  * See the LICENSE file for details.
  */
 
+import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
 import { Button } from "@makeplane/propel/components/button";
-import type { TIssueCustomPropertyTableColumn, TIssueCustomPropertyTableColumnType } from "@plane/types";
-import { ISSUE_CUSTOM_PROPERTY_TABLE_COLUMN_TYPES, isOneOf } from "@plane/types";
+import type {
+  TIssueCustomProperty,
+  TIssueCustomPropertyTableColumn,
+  TIssueCustomPropertyTableColumnType,
+} from "@plane/types";
+import { getTableColumns, ISSUE_CUSTOM_PROPERTY_TABLE_COLUMN_TYPES, isOneOf } from "@plane/types";
 import { cn } from "@plane/utils";
 
 /** A column while the property is edited. A new column gets its key from its name on save. */
@@ -60,7 +65,8 @@ export const columnKeyFromName = (name: string, taken: Set<string>): string => {
 /** The columns as the API takes them; undefined while one has no name. */
 export const toApiColumns = (drafts: TTableColumnDraft[]): TIssueCustomPropertyTableColumn[] | undefined => {
   if (drafts.length === 0 || drafts.some((draft) => !draft.name.trim())) return undefined;
-  const taken = new Set(drafts.filter((draft) => !draft.isNew).map((draft) => draft.key));
+  const taken = new Set<string>();
+  for (const draft of drafts) if (!draft.isNew) taken.add(draft.key);
   const keys = new Map<TTableColumnDraft, string>();
   for (const draft of drafts) {
     if (!draft.isNew) keys.set(draft, draft.key);
@@ -88,6 +94,14 @@ export const toApiColumns = (drafts: TTableColumnDraft[]): TIssueCustomPropertyT
       column.formula = { multiply: draft.formula.map((factor) => byDraftKey.get(factor) ?? factor) };
     return column;
   });
+};
+
+/** The columns being edited in the property form, and the columns to save (undefined while incomplete). */
+export const useTableColumnsDraft = (propertyToUpdate?: TIssueCustomProperty) => {
+  const [columns, setColumns] = useState<TTableColumnDraft[]>(() =>
+    propertyToUpdate ? toColumnDrafts(getTableColumns(propertyToUpdate)) : []
+  );
+  return { columns, setColumns, apiColumns: toApiColumns(columns) };
 };
 
 type TTableColumnsEditorProps = {
@@ -209,9 +223,10 @@ export function TableColumnsEditor(props: TTableColumnsEditorProps) {
               aria-label={t("work_item_custom_properties.table.remove_column")}
               onClick={() =>
                 onChange(
-                  columns
-                    .filter((_, i) => i !== index)
-                    .map((other) => (other.formula?.includes(column.key) ? { ...other, formula: null } : other))
+                  // a formula that multiplies the removed column goes back to being entered
+                  columns.flatMap((other, i) =>
+                    i === index ? [] : [other.formula?.includes(column.key) ? { ...other, formula: null } : other]
+                  )
                 )
               }
             >
