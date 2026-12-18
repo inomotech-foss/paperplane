@@ -14,6 +14,7 @@ near-duplicate tool name that a model has to disambiguate on every call.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from dataclasses import dataclass
 from typing import Any, Literal, get_args
@@ -65,12 +66,29 @@ TITLE = "Work item properties"
 # any JSON, so a project with a table property still lists; tables are written over v1 directly.
 TABLE = "TABLE"
 WorkItemProperty.model_fields["property_type"].annotation = PropertyType | str
+
+
+def _type_name(self: Any, value: PropertyType | str | None) -> str | None:
+    """The SDK's serializer calls `.value`, which a TABLE type read as text does not have."""
+    return getattr(value, "value", value) or None
+
+
+# Swapped in place: the SDK's serializer is bound when the class is built, so
+# without this every list holding a TABLE property failed to serialize.
+_serializers = WorkItemProperty.__pydantic_decorators__.field_serializers
+_serializers["serialize_property_type"] = dataclasses.replace(_serializers["serialize_property_type"], func=_type_name)
 WorkItemProperty.model_rebuild(force=True)
 WorkItemPropertyValueDetail.model_fields["value"].annotation = Any
 WorkItemPropertyValueDetail.model_rebuild(force=True)
 # The fork's API requires `name` on create (it keys the property), which the SDK model drops.
+# derivation and derivation_config, which this fork adds, ride along the same way.
 CreateWorkItemProperty.model_config["extra"] = "allow"
 CreateWorkItemProperty.model_rebuild(force=True)
+UpdateWorkItemProperty.model_config["extra"] = "allow"
+UpdateWorkItemProperty.model_rebuild(force=True)
+
+# A derived property takes its value from other properties instead of from people.
+DERIVATIONS = ("NONE", "LOOKUP", "ROLLUP", "FORMULA")
 
 PROPERTY_TYPES = (*(e.value for e in PropertyType), TABLE)
 RELATION_TYPES = tuple(e.value for e in RelationType)
@@ -101,6 +119,8 @@ ACTIONS = (
             "options",
             "display_format",
             "columns",
+            "derivation",
+            "derivation_config",
             "external_source",
             "external_id",
         ),
@@ -121,6 +141,8 @@ ACTIONS = (
             "default_value",
             "display_format",
             "columns",
+            "derivation",
+            "derivation_config",
             "external_source",
             "external_id",
         ),
@@ -179,7 +201,14 @@ FOOTER = (
     '{"key", "name", "type" (TEXT, DECIMAL, DATETIME, BOOLEAN or OPTION), "required", "options" '
     '(OPTION only), "formula" ({"multiply": [column keys]}, DECIMAL only, computed by the server)}; '
     "update replaces the columns the same way. Write its value with rows, a JSON array of "
-    "{column key: value} objects (decimals as strings keep amounts exact); get_value returns the rows."
+    "{column key: value} objects (decimals as strings keep amounts exact); get_value returns the rows. "
+    f"derivation ({', '.join(DERIVATIONS)}) makes a property computed by the server, read-only to "
+    "people; it needs project_id and derivation_config, a JSON object. FORMULA multiplies DECIMAL "
+    'properties: {"multiply": [2-5 property ids]}, on a DECIMAL property. ROLLUP aggregates '
+    'descendants: {"source": property id, "function": e.g. sum, "scope": "children" or '
+    '"descendants", "issue_type": work item type id to count only that type, "include_self": false}. '
+    'LOOKUP shows an ancestor\'s value: {"source": property id or "item", "issue_type": ancestor '
+    "type id}. NONE turns a computed property back into an ordinary one."
 )
 
 LEGACY = {
@@ -322,6 +351,23 @@ def _json_array(raw: str, what: str) -> list[Any]:
     return parsed
 
 
+def _derivation(derivation: str, raw_config: str) -> dict[str, Any]:
+    """derivation and its config as request fields, or ValueError naming what is wrong."""
+    if not derivation:
+        raise ValueError("derivation_config needs a derivation")
+    if derivation == "NONE":
+        return {"derivation": "NONE", "derivation_config": {}}
+    if not raw_config:
+        raise ValueError(f"a {derivation} property needs derivation_config")
+    try:
+        config = json.loads(raw_config)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"derivation_config is not valid JSON ({exc.msg})") from exc
+    if not isinstance(config, dict):
+        raise ValueError("derivation_config must be a JSON object")
+    return {"derivation": derivation, "derivation_config": config}
+
+
 def _v1(client: Any, method: str, path: str, body: dict[str, Any]) -> Any:
     """Send `body` to a v1 endpoint the SDK cannot express; a refusal comes back as an error text."""
     url, headers = v1_request(client, path)
@@ -376,6 +422,8 @@ def register(mcp: FastMCP) -> None:
         options: str = "",
         display_format: str = "",
         columns: str = "",
+        derivation: str = "",
+        derivation_config: str = "",
         rows: str = "",
         value: str | bool | int | float | list[str] = "",
         description_html: str = "",
@@ -405,6 +453,18 @@ def register(mcp: FastMCP) -> None:
             return error
         if error := one_of("relation_type", relation_type, RELATION_TYPES):
             return error
+        if error := one_of("derivation", derivation, DERIVATIONS):
+            return error
+        derived: dict[str, Any] = {}
+        if derivation or derivation_config:
+            if action not in ("create", "update"):
+                return "Error: derivation only applies to create and update."
+            try:
+                derived = _derivation(derivation, derivation_config)
+            except ValueError as exc:
+                return f"Error: {exc}."
+            if not project_id:
+                return "Error: a derived property lives in a project; pass project_id."
 
         properties = client.work_item_properties
         workspace_properties = client.workspace_work_item_properties
@@ -533,6 +593,7 @@ def register(mcp: FastMCP) -> None:
             except ValueError as exc:
                 return f"Error: {exc}."
             data = CreateWorkItemProperty(
+                **derived,
                 name=display_name,
                 display_name=display_name,
                 property_type=PropertyType(property_type),
@@ -584,6 +645,7 @@ def register(mcp: FastMCP) -> None:
 
             if action == "update":
                 data = UpdateWorkItemProperty(
+                    **derived,
                     display_name=opt(display_name),
                     property_type=PropertyType(property_type) if property_type else None,
                     relation_type=RelationType(relation_type) if relation_type else None,
