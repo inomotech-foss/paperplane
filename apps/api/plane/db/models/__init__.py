@@ -108,6 +108,8 @@ from .sticky import Sticky
 
 from .description import Description, DescriptionVersion
 
+from .issue_lock import IssueLock, IssueLockRoleChoices
+
 from .issue_property import (
     IssueProperty,
     IssuePropertyOption,

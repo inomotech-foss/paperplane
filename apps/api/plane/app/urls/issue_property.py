@@ -11,7 +11,14 @@ from plane.app.views import (
     IssuePropertyViewSet,
 )
 
+from plane.app.views import IssueLockEndpoint
+
 urlpatterns = [
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/issues/<uuid:issue_id>/lock/",
+        IssueLockEndpoint.as_view(),
+        name="project-issue-lock",
+    ),
     path(
         "workspaces/<str:slug>/projects/<uuid:project_id>/issue-properties/",
         IssuePropertyViewSet.as_view({"get": "list", "post": "create"}),

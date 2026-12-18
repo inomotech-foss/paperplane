@@ -20,6 +20,7 @@ import { useMember } from "@/hooks/store/use-member";
 import { useUser } from "@/hooks/store/user";
 import useReloadConfirmations from "@/hooks/use-reload-confirmation";
 // plane web components
+import { WorkItemLockNotice } from "@/components/issues/issue-detail/lock";
 import { IssueTypeSwitcher } from "@/components/issues/issue-type-switcher";
 // plane web hooks
 // services
@@ -91,6 +92,7 @@ export const PeekOverviewIssueDetails = observer(function PeekOverviewIssueDetai
           issueOperations={issueOperations}
         />
       )}
+      <WorkItemLockNotice workspaceSlug={workspaceSlug} projectId={issue.project_id} issueId={issueId} />
       <div className="flex items-center justify-between gap-2">
         <IssueTypeSwitcher issueId={issueId} disabled={isArchived || disabled} />
       </div>

@@ -611,5 +611,13 @@
     "add_error": "Das Work Item konnte nicht hinzugefügt werden",
     "show_table": "Als Tabelle anzeigen",
     "show_list": "Als Liste anzeigen"
+  },
+  "work_item_lock": {
+    "locked": "Gesperrt von {holder}",
+    "locked_parent": "Mit dem übergeordneten Element gesperrt von {holder}",
+    "read_only": "nur lesbar",
+    "unlock": "Entsperren",
+    "unlock_reason": "Warum entsperrst du es?",
+    "unlock_error": "Das Work Item konnte nicht entsperrt werden"
   }
 }

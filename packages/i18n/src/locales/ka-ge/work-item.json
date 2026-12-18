@@ -611,5 +611,13 @@
     "add_error": "The work item could not be added",
     "show_table": "Show as a table",
     "show_list": "Show as a list"
+  },
+  "work_item_lock": {
+    "locked": "Locked by {holder}",
+    "locked_parent": "Locked with its parent by {holder}",
+    "read_only": "read-only",
+    "unlock": "Unlock",
+    "unlock_reason": "Why are you unlocking it?",
+    "unlock_error": "The work item could not be unlocked"
   }
 }

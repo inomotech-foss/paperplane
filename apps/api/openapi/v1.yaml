@@ -15685,6 +15685,173 @@ paths:
           description: Work item not found
         '204':
           description: Resource deleted successfully
+  /api/v1/workspaces/{slug}/projects/{project_id}/work-items/{work_item_id}/lock/:
+    get:
+      operationId: retrieve_work_item_lock
+      description: 'The lock that holds the work item: its own, or an ancestor''s
+        that covers its type.'
+      summary: Retrieve the lock of a work item
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        description: Project ID
+        required: true
+        examples:
+          ExampleProjectID:
+            value: 550e8400-e29b-41d4-a716-446655440000
+            summary: Example project ID
+            description: A typical project UUID
+      - in: path
+        name: slug
+        schema:
+          type: string
+        description: Workspace slug
+        required: true
+        examples:
+          ExampleWorkspace:
+            value: my-workspace
+            summary: Example workspace
+            description: A typical workspace slug
+      - in: path
+        name: work_item_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Work Item Locks
+      security:
+      - ApiKeyAuthentication: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkItemLock'
+          description: ''
+        '404':
+          description: The work item is not locked
+    post:
+      operationId: lock_work_item
+      description: 'Lock the work item for the caller. `unlock_users` and `unlock_roles`
+        (`admin`) name who else may release it; `child_types` lists the work item
+        types below it that the lock covers (null: all). Locking again updates the
+        caller''s own lock.'
+      summary: Lock a work item
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        description: Project ID
+        required: true
+        examples:
+          ExampleProjectID:
+            value: 550e8400-e29b-41d4-a716-446655440000
+            summary: Example project ID
+            description: A typical project UUID
+      - in: path
+        name: slug
+        schema:
+          type: string
+        description: Workspace slug
+        required: true
+        examples:
+          ExampleWorkspace:
+            value: my-workspace
+            summary: Example workspace
+            description: A typical workspace slug
+      - in: path
+        name: work_item_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Work Item Locks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkItemLockSettingsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WorkItemLockSettingsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WorkItemLockSettingsRequest'
+      security:
+      - ApiKeyAuthentication: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkItemLock'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkItemLock'
+          description: ''
+        '409':
+          description: Locked by someone else
+        '423':
+          description: Held by a lock of an ancestor
+    delete:
+      operationId: unlock_work_item
+      description: Release the lock. Allowed for its holder and the users and roles
+        it names. `reason` is recorded.
+      summary: Unlock a work item
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        description: Project ID
+        required: true
+        examples:
+          ExampleProjectID:
+            value: 550e8400-e29b-41d4-a716-446655440000
+            summary: Example project ID
+            description: A typical project UUID
+      - in: query
+        name: reason
+        schema:
+          type: string
+        description: Why the lock is released; recorded in the activity
+      - in: path
+        name: slug
+        schema:
+          type: string
+        description: Workspace slug
+        required: true
+        examples:
+          ExampleWorkspace:
+            value: my-workspace
+            summary: Example workspace
+            description: A typical workspace slug
+      - in: path
+        name: work_item_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Work Item Locks
+      security:
+      - ApiKeyAuthentication: []
+      responses:
+        '204':
+          description: No response body
+        '403':
+          description: Not allowed to unlock
   /api/v1/workspaces/{slug}/projects/{project_id}/work-items/{work_item_id}/property-values/:
     get:
       operationId: retrieve_work_item_property_values
@@ -24327,6 +24494,11 @@ components:
         * `image/webp` - WebP
         * `image/jpg` - JPG
         * `image/gif` - GIF
+    UnlockRolesEnum:
+      enum:
+      - admin
+      type: string
+      description: '* `admin` - Admins of the project or workspace'
     UserAssetUploadRequest:
       type: object
       description: |-
@@ -24399,6 +24571,73 @@ components:
         display_name:
           type: string
           readOnly: true
+    WorkItemLock:
+      type: object
+      properties:
+        issue_id:
+          type: string
+          format: uuid
+        locked_by:
+          type: string
+          format: uuid
+        locked_by_name:
+          type: string
+        locked_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        unlock_users:
+          type: array
+          items:
+            type: string
+            format: uuid
+        unlock_roles:
+          type: array
+          items:
+            type: string
+        child_types:
+          type: array
+          items:
+            type: string
+            format: uuid
+          nullable: true
+        can_edit:
+          type: boolean
+        can_unlock:
+          type: boolean
+      required:
+      - can_edit
+      - can_unlock
+      - child_types
+      - issue_id
+      - locked_at
+      - locked_by
+      - locked_by_name
+      - reason
+      - unlock_roles
+      - unlock_users
+    WorkItemLockSettingsRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 255
+        unlock_users:
+          type: array
+          items:
+            type: string
+            format: uuid
+        unlock_roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnlockRolesEnum'
+        child_types:
+          type: array
+          items:
+            type: string
+            format: uuid
+          nullable: true
     WorkspaceInvite:
       type: object
       description: Serializer for workspace invites.

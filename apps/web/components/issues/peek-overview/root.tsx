@@ -21,6 +21,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 // local imports
 import type { TIssueOperations } from "../issue-detail";
+import { useWorkItemLock } from "../issue-detail/lock";
 import { IssueView } from "./view";
 
 export const IssuePeekOverview = observer(function IssuePeekOverview(props: IWorkItemPeekOverview) {
@@ -45,6 +46,11 @@ export const IssuePeekOverview = observer(function IssuePeekOverview(props: IWor
     issue: { fetchIssue },
     fetchActivities,
   } = useIssueDetail();
+  const { isLockedForMe, isLoaded: isLockLoaded } = useWorkItemLock(
+    peekIssue?.workspaceSlug,
+    peekIssue?.projectId,
+    peekIssue?.issueId ?? ""
+  );
   const issueStoreType = useIssueStoreType();
   const storeType = issueStoreFromProps ?? issueStoreType;
   const { issues } = useIssues(storeType);
@@ -220,20 +226,23 @@ export const IssuePeekOverview = observer(function IssuePeekOverview(props: IWor
 
   if (!peekIssue?.workspaceSlug || !peekIssue?.projectId || !peekIssue?.issueId) return <></>;
 
-  // Check if issue is editable, based on user role
-  const isEditable = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.PROJECT,
-    peekIssue?.workspaceSlug,
-    peekIssue?.projectId
-  );
+  // Check if issue is editable, based on user role and whether someone else holds a lock on it
+  const isEditable =
+    allowPermissions(
+      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
+      EUserPermissionsLevel.PROJECT,
+      peekIssue?.workspaceSlug,
+      peekIssue?.projectId
+    ) && !isLockedForMe;
 
   return (
     <IssueView
+      // remount when the lock changes: editors cannot switch between editable and read-only
+      key={isLockedForMe ? "locked" : "open"}
       workspaceSlug={peekIssue.workspaceSlug}
       projectId={peekIssue.projectId}
       issueId={peekIssue.issueId}
-      isLoading={isLoading}
+      isLoading={isLoading || !isLockLoaded}
       isError={error}
       is_archived={!!peekIssue.isArchived}
       disabled={!isEditable}

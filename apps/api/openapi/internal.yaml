@@ -11382,6 +11382,124 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/workspaces/{slug}/projects/{project_id}/issues/{issue_id}/lock/:
+    get:
+      operationId: get_issue_lock
+      parameters:
+      - in: path
+        name: issue_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkItemLock'
+          description: ''
+        '404':
+          description: No response body
+    post:
+      operationId: lock_issue
+      parameters:
+      - in: path
+        name: issue_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkItemLockSettingsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WorkItemLockSettingsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WorkItemLockSettingsRequest'
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkItemLock'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkItemLock'
+          description: ''
+        '409':
+          description: No response body
+    delete:
+      operationId: unlock_issue
+      parameters:
+      - in: path
+        name: issue_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: reason
+        schema:
+          type: string
+        description: Why the lock is released; recorded in the activity
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - workspaces
+      security:
+      - sessionAuth: []
+      responses:
+        '204':
+          description: No response body
+        '403':
+          description: No response body
   /api/workspaces/{slug}/projects/{project_id}/issues/{issue_id}/meta/:
     get:
       operationId: workspaces_projects_issues_meta_retrieve
@@ -37624,6 +37742,11 @@ components:
         * `event` - Event
         * `schedule` - Schedule
         * `manual` - Manual
+    UnlockRolesEnum:
+      enum:
+      - admin
+      type: string
+      description: '* `admin` - Admins of the project or workspace'
     UnpublishedDeployBoard:
       type: object
       properties:
@@ -40066,6 +40189,73 @@ components:
       - $ref: '#/components/schemas/PaginatedWorkItemList'
       - $ref: '#/components/schemas/GroupedPaginatedWorkItemList'
       - $ref: '#/components/schemas/SubGroupedPaginatedWorkItemList'
+    WorkItemLock:
+      type: object
+      properties:
+        issue_id:
+          type: string
+          format: uuid
+        locked_by:
+          type: string
+          format: uuid
+        locked_by_name:
+          type: string
+        locked_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        unlock_users:
+          type: array
+          items:
+            type: string
+            format: uuid
+        unlock_roles:
+          type: array
+          items:
+            type: string
+        child_types:
+          type: array
+          items:
+            type: string
+            format: uuid
+          nullable: true
+        can_edit:
+          type: boolean
+        can_unlock:
+          type: boolean
+      required:
+      - issue_id
+      - locked_by
+      - locked_by_name
+      - locked_at
+      - reason
+      - unlock_users
+      - unlock_roles
+      - child_types
+      - can_edit
+      - can_unlock
+    WorkItemLockSettingsRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 255
+        unlock_users:
+          type: array
+          items:
+            type: string
+            format: uuid
+        unlock_roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnlockRolesEnum'
+        child_types:
+          type: array
+          items:
+            type: string
+            format: uuid
+          nullable: true
     WorkItemMeta:
       type: object
       properties:

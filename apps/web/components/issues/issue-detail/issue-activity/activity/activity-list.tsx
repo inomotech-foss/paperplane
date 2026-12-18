@@ -26,6 +26,7 @@ import { IssueNameActivity } from "./actions/name";
 import { IssueParentActivity } from "./actions/parent";
 import { IssuePriorityActivity } from "./actions/priority";
 import { IssuePropertyActivity } from "./actions/property";
+import { IssueLockActivity } from "./actions/lock";
 import { IssueRelationActivity } from "./actions/relation";
 import { IssueStartDateActivity } from "./actions/start_date";
 import { IssueStateActivity } from "./actions/state";
@@ -96,6 +97,8 @@ export const IssueActivityItem = observer(function IssueActivityItem(props: TIss
       return <IssueTypeActivity {...componentDefaultProps} showIssue={false} />;
     case "property":
       return <IssuePropertyActivity {...componentDefaultProps} />;
+    case "lock":
+      return <IssueLockActivity {...componentDefaultProps} />;
     default:
       return null;
   }

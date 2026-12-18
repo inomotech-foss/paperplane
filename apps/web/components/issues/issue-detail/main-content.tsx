@@ -15,6 +15,7 @@ import { EFileAssetType } from "@plane/types";
 import { DescriptionVersionsRoot } from "@/components/core/description-versions";
 import { DescriptionInput } from "@/components/editor/rich-text/description-input";
 import { IssueTypeSwitcher } from "@/components/issues/issue-type-switcher";
+import { WorkItemLockNotice } from "./lock";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
@@ -87,6 +88,10 @@ export const IssueMainContent = observer(function IssueMainContent(props: Props)
             issueOperations={issueOperations}
           />
         )}
+
+        <div className="mb-2.5">
+          <WorkItemLockNotice workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} />
+        </div>
 
         <div className="mb-2.5 flex items-center justify-between gap-4">
           <IssueTypeSwitcher issueId={issueId} disabled={isArchived || !isEditable} />

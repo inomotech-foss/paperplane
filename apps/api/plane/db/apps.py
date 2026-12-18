@@ -10,5 +10,7 @@ class DbConfig(AppConfig):
 
     def ready(self):
         from plane.db.signals import connect_live_access_signals
+        from plane.utils.issue_lock import connect_issue_lock_signals
 
         connect_live_access_signals()
+        connect_issue_lock_signals()
