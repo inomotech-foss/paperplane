@@ -36,6 +36,10 @@ export const getSummedColumnIds = (properties: TIssueCustomProperty[]): Set<stri
   return ids;
 };
 
+/** The types among the children that have fields of their own: their children are the table's rows. */
+export const getTableTypeIds = (columns: TIssueCustomProperty[]): Set<string> =>
+  new Set(columns.flatMap((property) => (property.issue_type ? [property.issue_type] : [])));
+
 /** The sum of a number column over the rows, or undefined when no row has a value. */
 export const sumNumbers = (values: (TIssueCustomPropertyValue | undefined)[]): number | undefined => {
   let total = 0;

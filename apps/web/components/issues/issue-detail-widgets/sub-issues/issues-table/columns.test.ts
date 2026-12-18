@@ -7,7 +7,13 @@
 import { describe, expect, it } from "vitest";
 import type { TIssueCustomProperty } from "@plane/types";
 import { EIssueLayoutTypes } from "@plane/types";
-import { getSubWorkItemColumns, getSummedColumnIds, showsSubWorkItemTable, sumNumbers } from "./columns";
+import {
+  getSubWorkItemColumns,
+  getSummedColumnIds,
+  getTableTypeIds,
+  showsSubWorkItemTable,
+  sumNumbers,
+} from "./columns";
 
 const property = (fields: Partial<TIssueCustomProperty>): TIssueCustomProperty => ({
   id: "p",
@@ -42,6 +48,12 @@ describe("sub-work item table", () => {
       price,
     ]);
     expect(getSubWorkItemColumns([quantity], [undefined])).toEqual([]);
+  });
+
+  it("puts only children of types with fields in the table", () => {
+    const quantity = property({ id: "qty", issue_type: "line" });
+    expect(getTableTypeIds([quantity])).toEqual(new Set(["line"]));
+    expect(getTableTypeIds([])).toEqual(new Set());
   });
 
   it("sums the columns a roll-up adds up", () => {

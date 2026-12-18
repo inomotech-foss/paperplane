@@ -139,8 +139,9 @@ export const SubIssuesCollapsibleContent = observer(function SubIssuesCollapsibl
           subIssueOperations={subIssueOperations}
         />
       )}
-      {subIssueHelpers.issue_visibility.includes(parentIssueId) && !table.showsTable && (
+      {subIssueHelpers.issue_visibility.includes(parentIssueId) && (!table.showsTable || table.otherIds.length > 0) && (
         <SubIssuesListRoot
+          onlyIds={table.showsTable ? table.otherIds : undefined}
           storeType={EIssuesStoreType.PROJECT}
           workspaceSlug={workspaceSlug}
           projectId={projectId}
