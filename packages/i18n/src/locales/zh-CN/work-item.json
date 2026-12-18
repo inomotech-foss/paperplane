@@ -508,6 +508,8 @@
       "lookup_help": "某类型最近的祖先，或其某个值",
       "rollup": "从下级汇总",
       "rollup_help": "下级工作项的总和、数量、最早日期等",
+      "formula": "Calculated",
+      "formula_help": "The product of number fields of the same work item, e.g. quantity × unit price",
       "ancestor_type": "祖先类型",
       "pick_type": "选择类型",
       "take": "取值",
@@ -539,7 +541,11 @@
         "latest": "最晚",
         "count_true": "已勾选数",
         "percent_true": "勾选比例"
-      }
+      },
+      "times": "×",
+      "pick_number": "Choose a number field",
+      "add_factor": "Add a number field",
+      "remove_factor": "Remove"
     },
     "table": {
       "rows": "{count} rows",
@@ -597,5 +603,13 @@
     "children_span": "{count, plural, other {下方 # 个工作项}}：{start} – {end}",
     "starts_early": "{count, plural, other {比此项早 # 天开始}}",
     "ends_late": "{count, plural, other {比此项晚 # 天结束}}"
+  },
+  "sub_work_item_table": {
+    "name": "Name",
+    "total": "Total",
+    "add_placeholder": "Add a row: type a name and press Enter",
+    "add_error": "The work item could not be added",
+    "show_table": "Show as a table",
+    "show_list": "Show as a list"
   }
 }

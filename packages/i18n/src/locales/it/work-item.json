@@ -508,6 +508,8 @@
       "lookup_help": "L'antenato più vicino di un tipo, o uno dei suoi valori",
       "rollup": "Aggregato dal basso",
       "rollup_help": "Somma, conteggio, data più vicina… degli elementi sottostanti",
+      "formula": "Calculated",
+      "formula_help": "The product of number fields of the same work item, e.g. quantity × unit price",
       "ancestor_type": "Tipo di antenato",
       "pick_type": "Scegli un tipo",
       "take": "Prendi",
@@ -539,7 +541,11 @@
         "latest": "Più lontana",
         "count_true": "Conteggio selezionati",
         "percent_true": "% selezionati"
-      }
+      },
+      "times": "×",
+      "pick_number": "Choose a number field",
+      "add_factor": "Add a number field",
+      "remove_factor": "Remove"
     },
     "table": {
       "rows": "{count} rows",
@@ -597,5 +603,13 @@
     "children_span": "{count, plural, one {# elemento sottostante} other {# elementi sottostanti}}: {start} – {end}",
     "starts_early": "{count, plural, one {Inizia # giorno prima di questo elemento} other {Inizia # giorni prima di questo elemento}}",
     "ends_late": "{count, plural, one {Termina # giorno dopo questo elemento} other {Termina # giorni dopo questo elemento}}"
+  },
+  "sub_work_item_table": {
+    "name": "Name",
+    "total": "Total",
+    "add_placeholder": "Add a row: type a name and press Enter",
+    "add_error": "The work item could not be added",
+    "show_table": "Show as a table",
+    "show_list": "Show as a list"
   }
 }

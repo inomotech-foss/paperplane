@@ -6846,9 +6846,10 @@ export interface components {
          *     * `INHERIT` - Inherit from parent
          *     * `LOOKUP` - From ancestor
          *     * `ROLLUP` - Roll up from children
+         *     * `FORMULA` - Calculated
          * @enum {string}
          */
-        DerivationEnum: "NONE" | "INHERIT" | "LOOKUP" | "ROLLUP";
+        DerivationEnum: "NONE" | "INHERIT" | "LOOKUP" | "ROLLUP" | "FORMULA";
         /**
          * @description * `INBOUND` - Inbound
          *     * `OUTBOUND` - Outbound
@@ -29046,7 +29047,7 @@ export const dashboardChartTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<c
 export const dashboardDateBucketEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DashboardDateBucketEnum"]> = ["day", "week", "month", "quarter", "year"];
 export const dashboardMetricFunctionEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DashboardMetricFunctionEnum"]> = ["count", "sum", "avg", "min", "max"];
 export const dashboardPropertyPropertyTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DashboardPropertyPropertyTypeEnum"]> = ["TEXT", "DECIMAL", "OPTION", "DATETIME", "BOOLEAN", "RELATION"];
-export const derivationEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DerivationEnum"]> = ["NONE", "INHERIT", "LOOKUP", "ROLLUP"];
+export const derivationEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DerivationEnum"]> = ["NONE", "INHERIT", "LOOKUP", "ROLLUP", "FORMULA"];
 export const directionEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DirectionEnum"]> = ["INBOUND", "OUTBOUND"];
 export const emailCheckStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EmailCheckStatusEnum"]> = ["MAGIC_CODE", "CREDENTIAL"];
 export const estimateTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EstimateTypeEnum"]> = ["categories", "points", "time"];

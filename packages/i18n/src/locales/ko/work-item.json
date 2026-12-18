@@ -508,6 +508,8 @@
       "lookup_help": "지정한 유형의 가장 가까운 조상 또는 그 값",
       "rollup": "하위에서 집계",
       "rollup_help": "하위 작업 항목의 합계, 개수, 가장 이른 날짜 등",
+      "formula": "Calculated",
+      "formula_help": "The product of number fields of the same work item, e.g. quantity × unit price",
       "ancestor_type": "조상 유형",
       "pick_type": "유형 선택",
       "take": "가져올 값",
@@ -539,7 +541,11 @@
         "latest": "가장 늦은",
         "count_true": "선택된 수",
         "percent_true": "선택 비율"
-      }
+      },
+      "times": "×",
+      "pick_number": "Choose a number field",
+      "add_factor": "Add a number field",
+      "remove_factor": "Remove"
     },
     "table": {
       "rows": "{count} rows",
@@ -597,5 +603,13 @@
     "children_span": "{count, plural, other {아래 작업 항목 #개}}: {start} – {end}",
     "starts_early": "{count, plural, other {이 항목보다 #일 먼저 시작}}",
     "ends_late": "{count, plural, other {이 항목보다 #일 늦게 종료}}"
+  },
+  "sub_work_item_table": {
+    "name": "Name",
+    "total": "Total",
+    "add_placeholder": "Add a row: type a name and press Enter",
+    "add_error": "The work item could not be added",
+    "show_table": "Show as a table",
+    "show_list": "Show as a list"
   }
 }

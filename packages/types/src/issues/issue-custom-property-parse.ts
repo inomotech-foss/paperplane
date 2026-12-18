@@ -29,8 +29,12 @@ const rollupConfigSchema = z.object({
   include_self: z.boolean(),
 });
 
+const formulaConfigSchema = z.object({ multiply: z.array(z.string()) });
+
 /** The backend validates derivation_config, so anything else means no derivation settings. */
 export function parseDerivationConfig(value: unknown): TIssueCustomPropertyDerivationConfig {
+  const formula = formulaConfigSchema.safeParse(value);
+  if (formula.success) return formula.data;
   const rollup = rollupConfigSchema.safeParse(value);
   if (rollup.success) return rollup.data;
   const lookup = lookupConfigSchema.safeParse(value);

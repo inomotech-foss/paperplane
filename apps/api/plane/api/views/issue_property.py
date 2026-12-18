@@ -781,10 +781,7 @@ class IssuePropertySingleValueAPIEndpoint(BaseAPIView):
         issue_property = IssueProperty.objects.get(pk=property_id, project_id=project_id, workspace__slug=slug)
         if issue_property.is_computed:
             return Response(
-                {
-                    "error": f"'{issue_property.display_name}' is computed from the work item hierarchy "
-                    "and cannot be set"
-                },
+                {"error": f"'{issue_property.display_name}' is computed and cannot be set"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if not self.get_queryset().exists():

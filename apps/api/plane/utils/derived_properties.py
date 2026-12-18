@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-"""Property values derived from the work item hierarchy: inherited, looked up, rolled up.
+"""Derived property values: inherited, looked up, rolled up, or calculated by a formula.
 
 A property's `derivation` says where its values come from (see
 `PropertyDerivationChoices`). Derived values are materialized as ordinary
@@ -26,6 +26,7 @@ from decimal import Decimal
 
 # Django imports
 from django.db import transaction
+from django.db.models import Q
 
 # Third party imports
 from rest_framework import serializers
@@ -66,6 +67,16 @@ BOOLEAN_FUNCTIONS = ("count_true", "percent_true", "count")
 DATE_RESULT_FUNCTIONS = ("earliest", "latest")
 
 SOURCE_DERIVATIONS = (PropertyDerivationChoices.NONE, PropertyDerivationChoices.INHERIT)
+# what a look-up or roll-up can read: also a formula's result, which is computed first
+HIERARCHY_SOURCE_DERIVATIONS = (*SOURCE_DERIVATIONS, PropertyDerivationChoices.FORMULA)
+HIERARCHY_DERIVATIONS = (PropertyDerivationChoices.LOOKUP, PropertyDerivationChoices.ROLLUP)
+DERIVED = (
+    PropertyDerivationChoices.INHERIT,
+    PropertyDerivationChoices.LOOKUP,
+    PropertyDerivationChoices.ROLLUP,
+    PropertyDerivationChoices.FORMULA,
+)
+MAX_FORMULA_FACTORS = 5
 
 
 # --------------------------------------------------------------------------
@@ -95,19 +106,33 @@ def _project_issue_type(project_id, raw, what="issue_type"):
     return str(issue_type_id)
 
 
-def _source_property(project_id, raw, instance):
-    source_id = _as_uuid(raw, "source")
+def _source_property(project_id, raw, instance, allowed=HIERARCHY_SOURCE_DERIVATIONS, what="source"):
+    source_id = _as_uuid(raw, what)
     if instance is not None and source_id == instance.id:
         raise DerivationConfigError("A property cannot be derived from itself")
     source = IssueProperty.objects.filter(project_id=project_id, pk=source_id).first()
     if source is None:
-        raise DerivationConfigError("source is not a property of this project")
-    if source.derivation not in SOURCE_DERIVATIONS:
-        raise DerivationConfigError(
-            f"'{source.display_name}' is itself looked up or rolled up; "
-            "use a property people set, or one inherited from the parent"
-        )
+        raise DerivationConfigError(f"{what} is not a property of this project")
+    if source.derivation not in allowed:
+        if PropertyDerivationChoices.FORMULA in allowed:
+            hint = "use a property people set, one inherited from the parent, or a calculated one"
+        else:
+            hint = "use a property people set, or one inherited from the parent"
+        raise DerivationConfigError(f"'{source.display_name}' is itself derived; {hint}")
     return source
+
+
+def _formula_config(project_id, config, instance):
+    factors = config.get("multiply")
+    if not isinstance(factors, list) or not 2 <= len(factors) <= MAX_FORMULA_FACTORS:
+        raise DerivationConfigError(f"multiply must list 2 to {MAX_FORMULA_FACTORS} number properties")
+    ids = []
+    for raw in factors:
+        factor = _source_property(project_id, raw, instance, allowed=SOURCE_DERIVATIONS, what="multiply")
+        if factor.property_type != PropertyTypeChoices.DECIMAL or factor.is_multi:
+            raise DerivationConfigError(f"'{factor.display_name}' is not a number property")
+        ids.append(str(factor.id))
+    return {"multiply": ids}
 
 
 def rollup_functions_for(source):
@@ -154,21 +179,32 @@ def validate_derivation(project_id, attrs, instance=None):
         becomes_computed = derivation not in SOURCE_DERIVATIONS
         if was_manual and becomes_computed and instance.values.filter(is_derived=False).exists():
             raise DerivationConfigError(
-                "This property holds values people set; it can only become looked up or rolled up while it is empty"
+                "This property holds values people set; "
+                "it can only become looked up, rolled up or calculated while it is empty"
             )
-        if becomes_computed and dependents_of(instance):
+        dependents = dependents_of(instance)
+        if any(dependent.derivation == PropertyDerivationChoices.FORMULA for dependent in dependents):
+            readable = SOURCE_DERIVATIONS
+        else:
+            readable = HIERARCHY_SOURCE_DERIVATIONS
+        if dependents and derivation not in readable:
             raise DerivationConfigError("Other properties are derived from this one; it has to stay a source")
 
     if property_type == PropertyTypeChoices.TABLE and derivation != PropertyDerivationChoices.NONE:
         raise DerivationConfigError("A table property holds the rows people enter; it cannot be derived")
 
-    if derivation in (PropertyDerivationChoices.LOOKUP, PropertyDerivationChoices.ROLLUP) and get("is_required"):
-        raise DerivationConfigError("A looked up or rolled up property cannot be required")
+    if derivation not in SOURCE_DERIVATIONS and get("is_required"):
+        raise DerivationConfigError("A looked up, rolled up or calculated property cannot be required")
 
     if derivation in SOURCE_DERIVATIONS:
         if is_issue_relation:
             raise DerivationConfigError("A work item property can only take its value from an ancestor (LOOKUP)")
         return {}
+
+    if derivation == PropertyDerivationChoices.FORMULA:
+        if property_type != PropertyTypeChoices.DECIMAL or is_multi:
+            raise DerivationConfigError("A calculated property needs a DECIMAL property")
+        return _formula_config(project_id, config, instance)
 
     if derivation == PropertyDerivationChoices.LOOKUP:
         issue_type = _project_issue_type(project_id, config.get("issue_type"))
@@ -228,14 +264,21 @@ def validate_derivation(project_id, attrs, instance=None):
 
 
 def dependents_of(property_obj):
-    """The looked up and rolled up properties that read `property_obj`'s values."""
+    """The looked up, rolled up and calculated properties that read `property_obj`'s values."""
+    property_id = str(property_obj.id)
     return list(
-        IssueProperty.objects.filter(
-            project_id=property_obj.project_id,
-            derivation__in=[PropertyDerivationChoices.LOOKUP, PropertyDerivationChoices.ROLLUP],
-            derivation_config__source=str(property_obj.id),
-        ).exclude(pk=property_obj.pk)
+        IssueProperty.objects.filter(project_id=property_obj.project_id)
+        .filter(
+            Q(derivation__in=HIERARCHY_DERIVATIONS, derivation_config__source=property_id)
+            | Q(derivation=PropertyDerivationChoices.FORMULA, derivation_config__multiply__contains=[property_id])
+        )
+        .exclude(pk=property_obj.pk)
     )
+
+
+def formula_sources(config):
+    """The property ids a calculated property reads."""
+    return [uuid.UUID(raw) for raw in (config or {}).get("multiply", [])]
 
 
 # --------------------------------------------------------------------------
@@ -386,20 +429,51 @@ def _rollup(tree, config, source_value, source_properties):
     return result
 
 
+def _number(cells):
+    return next((value for column, value in cells or () if column == "value_number"), None)
+
+
+def _formula(tree, config, source_value):
+    """Product of the factors on each work item that has a value for all of them."""
+    factors = formula_sources(config)
+    result = {}
+    for issue_id in tree.ids():
+        product = Decimal(1)
+        for factor in factors:
+            value = _number(source_value(factor, issue_id))
+            if value is None:
+                break
+            product *= value
+        else:
+            if factors:
+                result[issue_id] = frozenset({("value_number", product.quantize(DECIMAL_PLACES))})
+    return result
+
+
 def compute_derived_values(tree, properties, source_properties, own, effective_inherited):
     """The derived value of every (property, work item): `{property_id: {issue_id: cells}}`.
 
     `source_properties` are the properties the derived ones read, by id; `own` holds the
     values people set and `effective_inherited` the effective values of the INHERIT
-    properties. Free of database access, so it can be tested on its own.
+    properties. Calculated properties are computed first, so look-ups and roll-ups can
+    read them. Free of database access, so it can be tested on its own.
     """
 
-    def source_value(property_id, issue_id):
+    def plain_value(property_id, issue_id):
         if property_id in effective_inherited:
             return effective_inherited[property_id].get(issue_id)
         return own.get(property_id, {}).get(issue_id)
 
     desired = {}
+    for prop in properties:
+        if prop.derivation == PropertyDerivationChoices.FORMULA:
+            desired[prop.id] = _formula(tree, prop.derivation_config, plain_value)
+
+    def source_value(property_id, issue_id):
+        if property_id in desired:
+            return desired[property_id].get(issue_id)
+        return plain_value(property_id, issue_id)
+
     for prop in properties:
         config = prop.derivation_config or {}
         if prop.derivation == PropertyDerivationChoices.INHERIT:
@@ -422,11 +496,7 @@ def refresh_derived_values(project_id):
     Returns `{"created": n, "deleted": m}`: how many value rows were written and removed.
     """
     stale = IssuePropertyValue.objects.filter(project_id=project_id, is_derived=True).exclude(
-        property__derivation__in=[
-            PropertyDerivationChoices.INHERIT,
-            PropertyDerivationChoices.LOOKUP,
-            PropertyDerivationChoices.ROLLUP,
-        ],
+        property__derivation__in=DERIVED,
         property__deleted_at__isnull=True,
     )
     deleted = stale.delete(soft=False)[0]
@@ -442,6 +512,9 @@ def refresh_derived_values(project_id):
 
     source_ids = {prop.id for prop in properties if prop.derivation == PropertyDerivationChoices.INHERIT}
     for prop in properties:
+        if prop.derivation == PropertyDerivationChoices.FORMULA:
+            source_ids.update(formula_sources(prop.derivation_config))
+            continue
         source = (prop.derivation_config or {}).get("source")
         if (
             prop.derivation != PropertyDerivationChoices.INHERIT

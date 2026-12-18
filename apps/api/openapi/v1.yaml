@@ -17382,12 +17382,14 @@ components:
       - INHERIT
       - LOOKUP
       - ROLLUP
+      - FORMULA
       type: string
       description: |-
         * `NONE` - Manual
         * `INHERIT` - Inherit from parent
         * `LOOKUP` - From ancestor
         * `ROLLUP` - Roll up from children
+        * `FORMULA` - Calculated
     EntityTypeEnum:
       enum:
       - USER_AVATAR

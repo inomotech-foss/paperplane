@@ -2741,9 +2741,10 @@ export interface components {
          *     * `INHERIT` - Inherit from parent
          *     * `LOOKUP` - From ancestor
          *     * `ROLLUP` - Roll up from children
+         *     * `FORMULA` - Calculated
          * @enum {string}
          */
-        DerivationEnum: "NONE" | "INHERIT" | "LOOKUP" | "ROLLUP";
+        DerivationEnum: "NONE" | "INHERIT" | "LOOKUP" | "ROLLUP" | "FORMULA";
         /**
          * @description * `USER_AVATAR` - User Avatar
          *     * `USER_COVER` - User Cover
@@ -17131,7 +17132,7 @@ type ReadonlyArray<T> = [
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
 export const accessEe6EnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccessEe6Enum"]> = ["INTERNAL", "EXTERNAL"];
 export const blankEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BlankEnum"]> = [""];
-export const derivationEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DerivationEnum"]> = ["NONE", "INHERIT", "LOOKUP", "ROLLUP"];
+export const derivationEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DerivationEnum"]> = ["NONE", "INHERIT", "LOOKUP", "ROLLUP", "FORMULA"];
 export const entityTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EntityTypeEnum"]> = ["USER_AVATAR", "USER_COVER"];
 export const groupEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GroupEnum"]> = ["backlog", "unstarted", "started", "completed", "cancelled", "triage"];
 export const intakeWorkItemStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["IntakeWorkItemStatusEnum"]> = [-2, -1, 0, 1, 2];

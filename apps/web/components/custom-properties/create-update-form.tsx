@@ -237,6 +237,9 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
           onLookupChange={draft.setLookup}
           rollup={draft.rollup}
           onRollupChange={draft.setRollup}
+          formula={draft.formula}
+          onFormulaChange={draft.setFormula}
+          formulaFactors={draft.formulaFactors}
           rollupFunctions={draft.rollupFunctions}
           sourceProperties={draft.sourceProperties}
         />

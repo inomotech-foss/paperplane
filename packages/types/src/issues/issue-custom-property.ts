@@ -38,8 +38,9 @@ export type TIssueCustomPropertyOption = {
  * - INHERIT: a work item without its own value takes its parent's.
  * - LOOKUP: the nearest ancestor of a type, or one of its values (read-only).
  * - ROLLUP: an aggregate over the work items below (read-only).
+ * - FORMULA: calculated from number properties of the same work item (read-only).
  */
-export const ISSUE_CUSTOM_PROPERTY_DERIVATIONS = ["NONE", "INHERIT", "LOOKUP", "ROLLUP"] as const;
+export const ISSUE_CUSTOM_PROPERTY_DERIVATIONS = ["NONE", "INHERIT", "LOOKUP", "ROLLUP", "FORMULA"] as const;
 
 export type TIssueCustomPropertyDerivation = (typeof ISSUE_CUSTOM_PROPERTY_DERIVATIONS)[number];
 
@@ -73,10 +74,16 @@ export type TIssueCustomPropertyRollupConfig = {
   include_self: boolean;
 };
 
+export type TIssueCustomPropertyFormulaConfig = {
+  /** The number properties whose product is the value, e.g. quantity and unit price. */
+  multiply: string[];
+};
+
 export type TIssueCustomPropertyDerivationConfig =
   | Record<string, never>
   | TIssueCustomPropertyLookupConfig
-  | TIssueCustomPropertyRollupConfig;
+  | TIssueCustomPropertyRollupConfig
+  | TIssueCustomPropertyFormulaConfig;
 
 /**
  * A custom property (typed custom field) defined on a project.

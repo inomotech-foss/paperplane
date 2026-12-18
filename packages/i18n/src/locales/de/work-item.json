@@ -508,6 +508,8 @@
       "lookup_help": "Der nächste Vorfahre eines Typs oder einer seiner Werte",
       "rollup": "Von unten aggregiert",
       "rollup_help": "Summe, Anzahl, frühestes Datum … der Elemente darunter",
+      "formula": "Berechnet",
+      "formula_help": "Das Produkt von Zahlenfeldern desselben Work Items, z. B. Menge × Einzelpreis",
       "ancestor_type": "Typ des Vorfahren",
       "pick_type": "Typ wählen",
       "take": "Übernehmen",
@@ -527,7 +529,7 @@
       "summary_lookup_property": "{property} des {type} darüber",
       "summary_rollup": "{function} von {source} darunter",
       "summary_rollup_typed": "{function} von {source} der {type} darunter",
-      "computed_readonly": "Aus der Hierarchie der Arbeitselemente berechnet",
+      "computed_readonly": "Berechnet, daher hier nicht änderbar",
       "inherited_from": "Geerbt von",
       "functions": {
         "sum": "Summe",
@@ -539,7 +541,11 @@
         "latest": "Spätestes",
         "count_true": "Anzahl markiert",
         "percent_true": "% markiert"
-      }
+      },
+      "times": "×",
+      "pick_number": "Zahlenfeld wählen",
+      "add_factor": "Zahlenfeld hinzufügen",
+      "remove_factor": "Entfernen"
     },
     "table": {
       "rows": "{count} Zeilen",
@@ -597,5 +603,13 @@
     "children_span": "{count, plural, one {# Element darunter} other {# Elemente darunter}}: {start} – {end}",
     "starts_early": "{count, plural, one {Beginnt # Tag vor diesem Element} other {Beginnt # Tage vor diesem Element}}",
     "ends_late": "{count, plural, one {Endet # Tag nach diesem Element} other {Endet # Tage nach diesem Element}}"
+  },
+  "sub_work_item_table": {
+    "name": "Name",
+    "total": "Summe",
+    "add_placeholder": "Zeile hinzufügen: Namen eingeben und Enter drücken",
+    "add_error": "Das Work Item konnte nicht hinzugefügt werden",
+    "show_table": "Als Tabelle anzeigen",
+    "show_list": "Als Liste anzeigen"
   }
 }

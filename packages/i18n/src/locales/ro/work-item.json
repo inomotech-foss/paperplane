@@ -508,6 +508,8 @@
       "lookup_help": "Cel mai apropiat strămoș de un tip sau una dintre valorile lui",
       "rollup": "Agregată de jos",
       "rollup_help": "Sumă, număr, cea mai timpurie dată… a elementelor de dedesubt",
+      "formula": "Calculated",
+      "formula_help": "The product of number fields of the same work item, e.g. quantity × unit price",
       "ancestor_type": "Tipul strămoșului",
       "pick_type": "Alege un tip",
       "take": "Preia",
@@ -539,7 +541,11 @@
         "latest": "Cea mai târzie",
         "count_true": "Număr bifate",
         "percent_true": "% bifate"
-      }
+      },
+      "times": "×",
+      "pick_number": "Choose a number field",
+      "add_factor": "Add a number field",
+      "remove_factor": "Remove"
     },
     "table": {
       "rows": "{count} rows",
@@ -597,5 +603,13 @@
     "children_span": "{count, plural, one {# element dedesubt} other {# elemente dedesubt}}: {start} – {end}",
     "starts_early": "{count, plural, one {Începe cu # zi înaintea acestui element} other {Începe cu # zile înaintea acestui element}}",
     "ends_late": "{count, plural, one {Se termină la # zi după acest element} other {Se termină la # zile după acest element}}"
+  },
+  "sub_work_item_table": {
+    "name": "Name",
+    "total": "Total",
+    "add_placeholder": "Add a row: type a name and press Enter",
+    "add_error": "The work item could not be added",
+    "show_table": "Show as a table",
+    "show_list": "Show as a list"
   }
 }

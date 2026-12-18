@@ -31,13 +31,13 @@ from plane.db.models import (
     ProjectIssueType,
     ServiceDeskConfig,
 )
-from plane.db.models.issue_property import PropertyDerivationChoices, PropertyTypeChoices
+from plane.db.models.issue_property import COMPUTED_DERIVATIONS, PropertyTypeChoices
 from plane.utils.derived_properties import schedule_derived_refresh
 from plane.utils.uuid import is_valid_uuid
 from plane.utils.work_item_activity import VALUE_RELATIONS, property_activity, shown_value, type_activity
 
 CREATE_WORK_ITEM_ACTION = "create_work_item"
-COMPUTED = (PropertyDerivationChoices.LOOKUP, PropertyDerivationChoices.ROLLUP)
+COMPUTED = COMPUTED_DERIVATIONS
 WORK_ITEMS, PROJECT, WORKSPACE = "work_items", "project", "workspace"
 UNLINK, DELETE = "unlink", "delete"
 

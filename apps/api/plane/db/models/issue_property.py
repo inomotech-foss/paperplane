@@ -49,6 +49,8 @@ class PropertyDerivationChoices(models.TextChoices):
       Read-only.
     - ROLLUP: an aggregate over the work items below (sum, count, earliest date...).
       Read-only.
+    - FORMULA: calculated from other number properties of the same work item, e.g.
+      quantity times unit price. Read-only.
 
     Derived values are stored as ordinary value rows marked `is_derived`, so filters,
     queries, dashboards and exports see them like any other value. They are recomputed
@@ -59,6 +61,15 @@ class PropertyDerivationChoices(models.TextChoices):
     INHERIT = "INHERIT", "Inherit from parent"
     LOOKUP = "LOOKUP", "From ancestor"
     ROLLUP = "ROLLUP", "Roll up from children"
+    FORMULA = "FORMULA", "Calculated"
+
+
+# derivations whose values nobody can set
+COMPUTED_DERIVATIONS = (
+    PropertyDerivationChoices.LOOKUP,
+    PropertyDerivationChoices.ROLLUP,
+    PropertyDerivationChoices.FORMULA,
+)
 
 
 class IssueProperty(ProjectBaseModel):
@@ -101,6 +112,7 @@ class IssueProperty(ProjectBaseModel):
     # INHERIT: {}. LOOKUP: {"issue_type": id, "source": "item" | property id, "include_self": bool}.
     # ROLLUP: {"source": property id | "start_date" | "target_date" | "items", "function": ...,
     #          "scope": "children" | "descendants", "issue_type": id | null, "include_self": bool}.
+    # FORMULA: {"multiply": [property id, ...]}.
     derivation_config = models.JSONField(default=dict, blank=True)
 
     class Meta:
@@ -124,8 +136,8 @@ class IssueProperty(ProjectBaseModel):
 
     @property
     def is_computed(self):
-        """Whether the values come only from the hierarchy, so nobody can set them."""
-        return self.derivation in (PropertyDerivationChoices.LOOKUP, PropertyDerivationChoices.ROLLUP)
+        """Whether the values are computed (from the hierarchy or a formula), so nobody can set them."""
+        return self.derivation in COMPUTED_DERIVATIONS
 
     @property
     def is_table(self):

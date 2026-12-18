@@ -508,6 +508,8 @@
       "lookup_help": "O ancestral mais próximo de um tipo, ou um de seus valores",
       "rollup": "Consolidado de baixo",
       "rollup_help": "Soma, contagem, data mais cedo… dos itens abaixo",
+      "formula": "Calculated",
+      "formula_help": "The product of number fields of the same work item, e.g. quantity × unit price",
       "ancestor_type": "Tipo de ancestral",
       "pick_type": "Escolha um tipo",
       "take": "Usar",
@@ -539,7 +541,11 @@
         "latest": "Mais tarde",
         "count_true": "Contagem marcados",
         "percent_true": "% marcados"
-      }
+      },
+      "times": "×",
+      "pick_number": "Choose a number field",
+      "add_factor": "Add a number field",
+      "remove_factor": "Remove"
     },
     "table": {
       "rows": "{count} rows",
@@ -597,5 +603,13 @@
     "children_span": "{count, plural, one {# item abaixo} other {# itens abaixo}}: {start} – {end}",
     "starts_early": "{count, plural, one {Começa # dia antes deste item} other {Começa # dias antes deste item}}",
     "ends_late": "{count, plural, one {Termina # dia depois deste item} other {Termina # dias depois deste item}}"
+  },
+  "sub_work_item_table": {
+    "name": "Name",
+    "total": "Total",
+    "add_placeholder": "Add a row: type a name and press Enter",
+    "add_error": "The work item could not be added",
+    "show_table": "Show as a table",
+    "show_list": "Show as a list"
   }
 }

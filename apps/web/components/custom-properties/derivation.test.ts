@@ -4,8 +4,10 @@ import {
   getOptionsProperty,
   getRollupFunctions,
   getRollupResultType,
+  getFormulaConfig,
   isComputedProperty,
   isDerivationSource,
+  isFormulaFactor,
   isWorkItemReferenceProperty,
 } from "./derivation";
 
@@ -30,9 +32,10 @@ const property = (fields: Partial<TIssueCustomProperty>): TIssueCustomProperty =
 });
 
 describe("derivation helpers", () => {
-  it("only looked up and rolled up properties are computed", () => {
+  it("only looked up, rolled up and calculated properties are computed", () => {
     expect(isComputedProperty(property({ derivation: "LOOKUP" }))).toBe(true);
     expect(isComputedProperty(property({ derivation: "ROLLUP" }))).toBe(true);
+    expect(isComputedProperty(property({ derivation: "FORMULA" }))).toBe(true);
     expect(isComputedProperty(property({ derivation: "INHERIT" }))).toBe(false);
     expect(isComputedProperty(property({}))).toBe(false);
     expect(isComputedProperty(undefined)).toBe(false);
@@ -69,10 +72,24 @@ describe("derivation helpers", () => {
     expect(getRollupResultType("percent_true")).toBe("DECIMAL");
   });
 
-  it("only people-set and inherited properties can be sources", () => {
+  it("people-set, inherited and calculated properties can be sources", () => {
     expect(isDerivationSource(property({}))).toBe(true);
     expect(isDerivationSource(property({ derivation: "INHERIT" }))).toBe(true);
+    expect(isDerivationSource(property({ derivation: "FORMULA" }))).toBe(true);
     expect(isDerivationSource(property({ derivation: "ROLLUP" }))).toBe(false);
+  });
+
+  it("a formula multiplies numbers people set or inherit", () => {
+    expect(isFormulaFactor(property({ property_type: "DECIMAL" }))).toBe(true);
+    expect(isFormulaFactor(property({ property_type: "DECIMAL", derivation: "INHERIT" }))).toBe(true);
+    expect(isFormulaFactor(property({ property_type: "DECIMAL", derivation: "FORMULA" }))).toBe(false);
+    expect(isFormulaFactor(property({ property_type: "TEXT" }))).toBe(false);
+  });
+
+  it("reads a formula's factors", () => {
+    const total = property({ derivation: "FORMULA", derivation_config: { multiply: ["qty", "price"] } });
+    expect(getFormulaConfig(total)).toEqual({ multiply: ["qty", "price"] });
+    expect(getFormulaConfig(property({}))).toBeUndefined();
   });
 
   it("a look-up of an option property uses the source's options", () => {

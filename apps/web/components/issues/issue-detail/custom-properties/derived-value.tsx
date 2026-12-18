@@ -7,7 +7,7 @@
 import { useEffect } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
-import { CornerDownRight, Sigma } from "lucide-react";
+import { Calculator, CornerDownRight, Sigma } from "lucide-react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
@@ -15,6 +15,7 @@ import type { TIssueCustomProperty, TIssueCustomPropertyValue } from "@plane/typ
 import { cn } from "@plane/utils";
 // components
 import {
+  getFormulaConfig,
   getLookupConfig,
   getRollupConfig,
   isWorkItemReferenceProperty,
@@ -37,6 +38,11 @@ export const useDescribeDerivation = () => {
 
   return (property: TIssueCustomProperty): string | undefined => {
     if (property.derivation === "INHERIT") return t("work_item_custom_properties.derivation.summary_inherit");
+    const formula = getFormulaConfig(property);
+    if (formula)
+      return formula.multiply
+        .map((factorId) => getPropertyById(factorId)?.display_name ?? "")
+        .join(` ${t("work_item_custom_properties.derivation.times")} `);
     const lookup = getLookupConfig(property);
     if (lookup) {
       const type = getIssueTypeById(lookup.issue_type)?.name ?? "";
@@ -112,13 +118,19 @@ type TDerivedValueProps = {
  * A value computed from the hierarchy (looked up or rolled up): shown read-only, with an
  * icon whose tooltip says where it comes from.
  */
+const derivationIcon = (property: TIssueCustomProperty) => {
+  if (property.derivation === "ROLLUP") return Sigma;
+  if (property.derivation === "FORMULA") return Calculator;
+  return CornerDownRight;
+};
+
 export const CustomPropertyDerivedValue = observer(function CustomPropertyDerivedValue(props: TDerivedValueProps) {
   const { property, projectId, value } = props;
   const { t } = useTranslation();
   const describe = useDescribeDerivation();
   const formatValue = useFormatCustomPropertyValue();
 
-  const Icon = property.derivation === "ROLLUP" ? Sigma : CornerDownRight;
+  const Icon = derivationIcon(property);
   const isEmpty = value === null || value === undefined || value === "" || (Array.isArray(value) && !value.length);
   const formatted = isEmpty || isWorkItemReferenceProperty(property) ? undefined : formatValue(property, value);
 

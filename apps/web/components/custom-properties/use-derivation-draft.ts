@@ -9,6 +9,7 @@ import { useState } from "react";
 import type {
   TIssueCustomProperty,
   TIssueCustomPropertyDerivation,
+  TIssueCustomPropertyFormulaConfig,
   TIssueCustomPropertyLookupConfig,
   TIssueCustomPropertyRollupConfig,
   TIssueCustomPropertyType,
@@ -18,11 +19,13 @@ import { useIssueCustomProperties } from "@/hooks/store/use-issue-custom-propert
 // local imports
 import {
   ROLLUP_BUILTIN_SOURCES,
+  getFormulaConfig,
   getLookupConfig,
   getRollupConfig,
   getRollupFunctions,
   getRollupResultType,
   isDerivationSource,
+  isFormulaFactor,
 } from "./derivation";
 
 const DEFAULT_LOOKUP: TIssueCustomPropertyLookupConfig = { issue_type: "", source: "item", include_self: true };
@@ -62,6 +65,7 @@ const resolvePropertyType = (
     };
   if (derivation === "ROLLUP")
     return { type: getRollupResultType(rollup.function), relationType: null, isMulti: false };
+  if (derivation === "FORMULA") return { type: "DECIMAL", relationType: null, isMulti: false };
   return { type: pickedType, relationType: pickedType === "RELATION" ? "USER" : null, isMulti: false };
 };
 
@@ -78,20 +82,29 @@ export const useDerivationDraft = (projectId: string | undefined, propertyToUpda
   const [rollup, setRollup] = useState<TIssueCustomPropertyRollupConfig>(
     (propertyToUpdate && getRollupConfig(propertyToUpdate)) || DEFAULT_ROLLUP
   );
+  const [formula, setFormula] = useState<TIssueCustomPropertyFormulaConfig>(
+    (propertyToUpdate && getFormulaConfig(propertyToUpdate)) || { multiply: [] }
+  );
 
   // a property cannot derive from itself or from another computed one
-  const sourceProperties = (getProjectProperties(projectId) ?? []).filter(
-    (property) => isDerivationSource(property) && property.id !== propertyToUpdate?.id
+  const otherProperties = (getProjectProperties(projectId) ?? []).filter(
+    (property) => property.id !== propertyToUpdate?.id
   );
+  const sourceProperties = otherProperties.filter(isDerivationSource);
+  const formulaFactors = otherProperties.filter(isFormulaFactor);
   const lookupSource = lookup.source === "item" ? null : getPropertyById(lookup.source);
   const rollupSource = (ROLLUP_BUILTIN_SOURCES as readonly string[]).includes(rollup.source)
     ? null
     : getPropertyById(rollup.source);
 
-  let derivationConfig: TIssueCustomPropertyLookupConfig | TIssueCustomPropertyRollupConfig | Record<string, never> =
-    {};
+  let derivationConfig:
+    | TIssueCustomPropertyLookupConfig
+    | TIssueCustomPropertyRollupConfig
+    | TIssueCustomPropertyFormulaConfig
+    | Record<string, never> = {};
   if (derivation === "LOOKUP") derivationConfig = lookup;
   else if (derivation === "ROLLUP") derivationConfig = rollup;
+  else if (derivation === "FORMULA") derivationConfig = formula;
 
   return {
     derivation,
@@ -100,13 +113,17 @@ export const useDerivationDraft = (projectId: string | undefined, propertyToUpda
     setLookup,
     rollup,
     setRollup,
+    formula,
+    setFormula,
     sourceProperties,
+    formulaFactors,
     rollupFunctions: getRollupFunctions(rollup.source, rollupSource),
     derivationConfig,
     /** The type comes from the derivation, so the form does not offer to pick it. */
-    isTypeDerived: derivation === "LOOKUP" || derivation === "ROLLUP",
-    /** A look-up needs the ancestor's type. */
-    isComplete: derivation !== "LOOKUP" || !!lookup.issue_type,
+    isTypeDerived: derivation === "LOOKUP" || derivation === "ROLLUP" || derivation === "FORMULA",
+    /** A look-up needs the ancestor's type, a formula at least two factors. */
+    isComplete:
+      (derivation !== "LOOKUP" || !!lookup.issue_type) && (derivation !== "FORMULA" || formula.multiply.length >= 2),
     resolveType: (pickedType: TIssueCustomPropertyType) =>
       resolvePropertyType(derivation, lookup, lookupSource, rollup, pickedType),
   };

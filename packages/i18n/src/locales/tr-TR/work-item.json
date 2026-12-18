@@ -508,6 +508,8 @@
       "lookup_help": "Bir türün en yakın üst öğesi veya onun değerlerinden biri",
       "rollup": "Alttan toplanır",
       "rollup_help": "Alttaki öğelerin toplamı, sayısı, en erken tarihi…",
+      "formula": "Calculated",
+      "formula_help": "The product of number fields of the same work item, e.g. quantity × unit price",
       "ancestor_type": "Üst öğe türü",
       "pick_type": "Bir tür seçin",
       "take": "Al",
@@ -539,7 +541,11 @@
         "latest": "En geç",
         "count_true": "İşaretli sayısı",
         "percent_true": "% işaretli"
-      }
+      },
+      "times": "×",
+      "pick_number": "Choose a number field",
+      "add_factor": "Add a number field",
+      "remove_factor": "Remove"
     },
     "table": {
       "rows": "{count} rows",
@@ -597,5 +603,13 @@
     "children_span": "{count, plural, one {Altta # öğe} other {Altta # öğe}}: {start} – {end}",
     "starts_early": "{count, plural, one {Bu öğeden # gün önce başlıyor} other {Bu öğeden # gün önce başlıyor}}",
     "ends_late": "{count, plural, one {Bu öğeden # gün sonra bitiyor} other {Bu öğeden # gün sonra bitiyor}}"
+  },
+  "sub_work_item_table": {
+    "name": "Name",
+    "total": "Total",
+    "add_placeholder": "Add a row: type a name and press Enter",
+    "add_error": "The work item could not be added",
+    "show_table": "Show as a table",
+    "show_list": "Show as a list"
   }
 }

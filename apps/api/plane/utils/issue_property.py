@@ -218,9 +218,7 @@ def build_value_rows(issue, property_obj, raw):
         "project_id": issue.project_id,
     }
     if property_obj.is_computed:
-        raise PropertyValueError(
-            f"'{property_obj.display_name}' is computed from the work item hierarchy and cannot be set"
-        )
+        raise PropertyValueError(f"'{property_obj.display_name}' is computed and cannot be set")
     # None (or an empty list) clears the property values
     if raw is None or raw == [] or raw == "":
         return []
