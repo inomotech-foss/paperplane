@@ -16,6 +16,8 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { CreateUpdateIssueModal } from "../../issue-modal/modal";
 import { useSubIssueOperations } from "./helper";
 import { SubIssuesListRoot } from "./issues-list/root";
+import { SubIssuesTable } from "./issues-table/root";
+import { useSubWorkItemTable } from "./issues-table/use-columns";
 
 type Props = {
   workspaceSlug: string;
@@ -66,6 +68,7 @@ export const SubIssuesCollapsibleContent = observer(function SubIssuesCollapsibl
   // helpers
   const subIssueOperations = useSubIssueOperations();
   const subIssueHelpers = subIssueHelpersByIssueId(`${parentIssueId}_root`);
+  const table = useSubWorkItemTable(projectId, parentIssueId);
 
   // handler
   const handleIssueCrudState = useCallback(
@@ -125,7 +128,18 @@ export const SubIssuesCollapsibleContent = observer(function SubIssuesCollapsibl
 
   return (
     <>
-      {subIssueHelpers.issue_visibility.includes(parentIssueId) && (
+      {subIssueHelpers.issue_visibility.includes(parentIssueId) && table.showsTable && (
+        <SubIssuesTable
+          workspaceSlug={workspaceSlug}
+          projectId={projectId}
+          parentIssueId={parentIssueId}
+          workItems={table.workItems}
+          columns={table.columns}
+          canEdit={!disabled}
+          subIssueOperations={subIssueOperations}
+        />
+      )}
+      {subIssueHelpers.issue_visibility.includes(parentIssueId) && !table.showsTable && (
         <SubIssuesListRoot
           storeType={EIssuesStoreType.PROJECT}
           workspaceSlug={workspaceSlug}
