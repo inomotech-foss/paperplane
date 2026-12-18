@@ -93,13 +93,15 @@ export const toApiColumns = (drafts: TTableColumnDraft[]): TIssueCustomPropertyT
 type TTableColumnsEditorProps = {
   columns: TTableColumnDraft[];
   onChange: (columns: TTableColumnDraft[]) => void;
+  /** Whether a column still lacks a name, which blocks saving. */
+  incomplete: boolean;
 };
 
 let nextDraftId = 0;
 
 /** The columns of a TABLE property: name, type, whether required, options and the product formula. */
 export function TableColumnsEditor(props: TTableColumnsEditorProps) {
-  const { columns, onChange } = props;
+  const { columns, onChange, incomplete } = props;
   const { t } = useTranslation();
 
   const update = (index: number, patch: Partial<TTableColumnDraft>) =>
@@ -218,6 +220,11 @@ export function TableColumnsEditor(props: TTableColumnsEditorProps) {
           </div>
         );
       })}
+      {incomplete && (
+        <span className="text-body-xs-regular text-tertiary">
+          {t("work_item_custom_properties.table.needs_columns")}
+        </span>
+      )}
       <div>
         <Button
           variant="secondary"

@@ -92,18 +92,16 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
     if (!trimmedName || !isComplete) return;
     setIsSubmitting(true);
     try {
+      // a table brings its columns; any other type where its values come from
+      const source = isTable
+        ? { settings: { columns: apiColumns } }
+        : { derivation: draft.derivation, derivation_config: draft.derivationConfig };
       if (isUpdating)
-        await operationsCallbacks.updateProperty(
-          propertyToUpdate.id,
-          isTable
-            ? { display_name: trimmedName, issue_type: issueType, settings: { columns: apiColumns } }
-            : {
-                display_name: trimmedName,
-                issue_type: issueType,
-                derivation: draft.derivation,
-                derivation_config: draft.derivationConfig,
-              }
-        );
+        await operationsCallbacks.updateProperty(propertyToUpdate.id, {
+          display_name: trimmedName,
+          issue_type: issueType,
+          ...source,
+        });
       else
         await operationsCallbacks.createProperty({
           name: trimmedName,
@@ -112,9 +110,7 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
           relation_type: resolved.relationType,
           is_multi: resolved.isMulti,
           issue_type: issueType,
-          ...(isTable
-            ? { settings: { columns: apiColumns } }
-            : { derivation: draft.derivation, derivation_config: draft.derivationConfig }),
+          ...source,
         });
       onClose();
     } catch (error) {
@@ -221,12 +217,7 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
         />
       </div>
 
-      {isTable && <TableColumnsEditor columns={columns} onChange={setColumns} />}
-      {isTable && apiColumns === undefined && (
-        <span className="text-body-xs-regular text-tertiary">
-          {t("work_item_custom_properties.table.needs_columns")}
-        </span>
-      )}
+      {isTable && <TableColumnsEditor columns={columns} onChange={setColumns} incomplete={apiColumns === undefined} />}
       {!isTable && (
         <DerivationSettings
           derivation={draft.derivation}

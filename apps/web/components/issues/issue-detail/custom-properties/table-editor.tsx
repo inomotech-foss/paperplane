@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
@@ -91,7 +91,7 @@ function TableCell(props: TCellProps) {
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
         >
-          <option value="" />
+          <option value="">—</option>
           {(column.options ?? []).map((option) => (
             <option key={option} value={option}>
               {option}
@@ -150,11 +150,18 @@ export function TableValueDialog(props: TTableValueDialogProps) {
   const { property, value, isOpen, onClose, onSave, disabled } = props;
   const { t } = useTranslation();
   const columns = getTableColumns(property);
-  const [drafts, setDrafts] = useState<TDraftRow[]>(() => getTableRows(value).map((row) => ({ ...row })));
+  // each row gets an id of its own while it is edited, for React to tell the rows apart
+  const [rows, setRows] = useState<{ id: number; cells: TDraftRow }[]>(() =>
+    getTableRows(value).map((row, index) => ({ id: index, cells: { ...row } }))
+  );
+  const nextId = useRef(rows.length);
+  const drafts = rows.map((row) => row.cells);
   const [isSaving, setIsSaving] = useState(false);
 
   const setCell = (index: number, key: string, cell: string | boolean) =>
-    setDrafts((current) => current.map((row, i) => (i === index ? { ...row, [key]: cell } : row)));
+    setRows((current) =>
+      current.map((row, i) => (i === index ? { ...row, cells: { ...row.cells, [key]: cell } } : row))
+    );
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -194,14 +201,14 @@ export function TableValueDialog(props: TTableValueDialogProps) {
                         {column.required && <span className="text-danger-primary"> *</span>}
                       </th>
                     ))}
-                    <th className="w-8" />
+                    <th className="w-8">
+                      <span className="sr-only">{t("work_item_custom_properties.table.delete_row")}</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {drafts.map((row, index) => (
-                    // rows have no id of their own; their position is their identity while editing
-                    // oxlint-disable-next-line react/no-array-index-key
-                    <tr key={index} className="border-b border-subtle">
+                  {rows.map(({ id, cells: row }, index) => (
+                    <tr key={id} className="border-b border-subtle">
                       {columns.map((column) => (
                         <td key={column.key} className="py-0.5">
                           <TableCell
@@ -218,7 +225,7 @@ export function TableValueDialog(props: TTableValueDialogProps) {
                             type="button"
                             className="rounded-sm p-1 text-tertiary hover:bg-layer-transparent-hover hover:text-danger-primary"
                             aria-label={t("work_item_custom_properties.table.delete_row")}
-                            onClick={() => setDrafts((current) => current.filter((_, i) => i !== index))}
+                            onClick={() => setRows((current) => current.filter((_, i) => i !== index))}
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -239,7 +246,7 @@ export function TableValueDialog(props: TTableValueDialogProps) {
                               : null}
                         </td>
                       ))}
-                      <td />
+                      <td aria-hidden="true" />
                     </tr>
                   </tfoot>
                 )}
@@ -258,7 +265,7 @@ export function TableValueDialog(props: TTableValueDialogProps) {
                   stretch="auto"
                   icon={<Plus className="size-3.5" />}
                   label={t("work_item_custom_properties.table.add_row")}
-                  onClick={() => setDrafts((current) => [...current, {}])}
+                  onClick={() => setRows((current) => [...current, { id: nextId.current++, cells: {} }])}
                 />
               </div>
             )}
