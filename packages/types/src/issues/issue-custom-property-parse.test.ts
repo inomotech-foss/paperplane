@@ -79,3 +79,13 @@ describe("parseIssueCustomProperty", () => {
     expect(property).toMatchObject({ relation_type: null, settings: {}, derivation_config: {} });
   });
 });
+
+describe("parseDerivationConfig", () => {
+  it("keeps the factors of a calculated property", () => {
+    expect(parseDerivationConfig({ multiply: ["qty", "price"] })).toEqual({ multiply: ["qty", "price"] });
+  });
+
+  it("drops a config it does not know", () => {
+    expect(parseDerivationConfig({ multiply: "qty" })).toEqual({});
+  });
+});

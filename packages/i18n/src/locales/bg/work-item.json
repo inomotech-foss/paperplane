@@ -508,6 +508,8 @@
       "lookup_help": "Най-близкият предшественик от даден тип или някоя от неговите стойности",
       "rollup": "Обобщена от елементите по-долу",
       "rollup_help": "Сума, брой, най-ранна дата… на работните елементи по-долу",
+      "formula": "Calculated",
+      "formula_help": "The product of number fields of the same work item, e.g. quantity × unit price",
       "ancestor_type": "Тип на предшественика",
       "pick_type": "Изберете тип",
       "take": "Вземи",
@@ -539,7 +541,11 @@
         "latest": "Най-късна",
         "count_true": "Брой отметнати",
         "percent_true": "% отметнати"
-      }
+      },
+      "times": "×",
+      "pick_number": "Choose a number field",
+      "add_factor": "Add a number field",
+      "remove_factor": "Remove"
     },
     "table": {
       "rows": "{count} rows",
@@ -597,5 +603,21 @@
     "children_span": "{count, plural, one {# работен елемент по-долу} other {# работни елемента по-долу}}: {start} – {end}",
     "starts_early": "{count, plural, one {Започва # ден преди този елемент} other {Започва # дни преди този елемент}}",
     "ends_late": "{count, plural, one {Завършва # ден след този елемент} other {Завършва # дни след този елемент}}"
+  },
+  "sub_work_item_table": {
+    "name": "Name",
+    "total": "Total",
+    "add_placeholder": "Add a row: type a name and press Enter",
+    "add_error": "The work item could not be added",
+    "show_table": "Show as a table",
+    "show_list": "Show as a list"
+  },
+  "work_item_lock": {
+    "locked": "Locked by {holder}",
+    "locked_parent": "Locked with its parent by {holder}",
+    "read_only": "read-only",
+    "unlock": "Unlock",
+    "unlock_reason": "Why are you unlocking it?",
+    "unlock_error": "The work item could not be unlocked"
   }
 }

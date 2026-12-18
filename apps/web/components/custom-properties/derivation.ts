@@ -7,15 +7,16 @@
 import type {
   TIssueCustomProperty,
   TIssueCustomPropertyDerivationConfig,
+  TIssueCustomPropertyFormulaConfig,
   TIssueCustomPropertyLookupConfig,
   TIssueCustomPropertyRollupConfig,
   TIssueCustomPropertyRollupFunction,
   TIssueCustomPropertyType,
 } from "@plane/types";
 
-/** Values that come only from the hierarchy, so nobody can set them. */
+/** Values that are computed (from the hierarchy or a formula), so nobody can set them. */
 export const isComputedProperty = (property: TIssueCustomProperty | null | undefined) =>
-  property?.derivation === "LOOKUP" || property?.derivation === "ROLLUP";
+  property?.derivation === "LOOKUP" || property?.derivation === "ROLLUP" || property?.derivation === "FORMULA";
 
 /** A property whose value is a work item (e.g. the customer a work item belongs to). */
 export const isWorkItemReferenceProperty = (property: TIssueCustomProperty | null | undefined) =>
@@ -26,6 +27,14 @@ const isRollupConfig = (config: TIssueCustomPropertyDerivationConfig): config is
 
 const isLookupConfig = (config: TIssueCustomPropertyDerivationConfig): config is TIssueCustomPropertyLookupConfig =>
   "source" in config && !isRollupConfig(config);
+
+const isFormulaConfig = (config: TIssueCustomPropertyDerivationConfig): config is TIssueCustomPropertyFormulaConfig =>
+  "multiply" in config;
+
+export const getFormulaConfig = (property: TIssueCustomProperty) =>
+  property.derivation === "FORMULA" && isFormulaConfig(property.derivation_config)
+    ? property.derivation_config
+    : undefined;
 
 export const getLookupConfig = (property: TIssueCustomProperty) =>
   property.derivation === "LOOKUP" && isLookupConfig(property.derivation_config)
@@ -64,9 +73,15 @@ export const getRollupFunctions = (
 export const getRollupResultType = (fn: TIssueCustomPropertyRollupFunction | undefined): TIssueCustomPropertyType =>
   fn === "earliest" || fn === "latest" ? "DATETIME" : "DECIMAL";
 
-/** Properties a roll-up or look-up can read: ones people set, or inherited ones. */
+/** Properties a roll-up or look-up can read: ones people set, inherited or calculated ones. */
 export const isDerivationSource = (property: TIssueCustomProperty) =>
-  property.derivation === "NONE" || property.derivation === "INHERIT";
+  property.derivation === "NONE" || property.derivation === "INHERIT" || property.derivation === "FORMULA";
+
+/** Properties a calculated property can multiply: numbers people set, or inherited ones. */
+export const isFormulaFactor = (property: TIssueCustomProperty) =>
+  property.property_type === "DECIMAL" && (property.derivation === "NONE" || property.derivation === "INHERIT");
+
+export const MAX_FORMULA_FACTORS = 5;
 
 /**
  * The property whose options an OPTION value refers to: a property looked up

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-"""Property values derived from the work item hierarchy: inherited, looked up, rolled up."""
+"""Derived property values: inherited, looked up, rolled up, or calculated by a formula."""
 
 from datetime import date
 from decimal import Decimal
@@ -442,7 +442,7 @@ class TestConfiguration:
         )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert "itself looked up or rolled up" in str(response.data)
+        assert "itself derived" in str(response.data)
 
     def test_computed_values_cannot_be_set(self, session_client, workspace, project, funnel):
         children = prop(project, "Children", "DECIMAL", "ROLLUP", {"source": "items", "function": "count"})
@@ -452,7 +452,7 @@ class TestConfiguration:
         )
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert "computed from the work item hierarchy" in str(response.data)
+        assert "is computed and cannot be set" in str(response.data)
 
     def test_a_property_others_are_derived_from_cannot_be_deleted(self, session_client, workspace, project):
         hours = prop(project, "Hours", "DECIMAL")
@@ -492,3 +492,149 @@ class TestConfiguration:
 
         assert response.status_code == status.HTTP_200_OK
         assert response.data[str(funnel["invoice_2"].id)][str(customer.id)] == str(funnel["ford"].id)
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestFormula:
+    """A line item's total is its quantity times its unit price; the invoice sums its lines."""
+
+    @pytest.fixture
+    def lines(self, project, types):
+        line_type = IssueType.objects.create(workspace=project.workspace, name="Invoice line")
+        ProjectIssueType.objects.create(project=project, issue_type=line_type, workspace=project.workspace)
+        invoice = item(project, "Invoice 7", types["Invoice"])
+        quantity = prop(project, "Quantity", "DECIMAL")
+        price = prop(project, "Unit price", "DECIMAL")
+        total = prop(project, "Total", "DECIMAL", "FORMULA", {"multiply": [str(quantity.id), str(price.id)]})
+        found = {"invoice": invoice, "quantity": quantity, "price": price, "total": total, "type": line_type}
+        for name, qty, unit_price in (("Line 1", "3", "1200.50"), ("Line 2", "2.5", "100"), ("Line 3", "4", None)):
+            line = item(project, name, line_type, parent=invoice)
+            set_value(line, quantity, value_number=Decimal(qty))
+            if unit_price is not None:
+                set_value(line, price, value_number=Decimal(unit_price))
+            found[name] = line
+        return found
+
+    def test_multiplies_the_factors_of_each_work_item(self, project, lines):
+        refresh_derived_values(project.id)
+
+        assert values(lines["total"]) == {
+            "Line 1": (Decimal("3601.5"), True),
+            "Line 2": (Decimal("250"), True),
+        }
+
+    def test_a_roll_up_sums_the_calculated_totals(self, project, lines):
+        net = prop(
+            project,
+            "Net amount",
+            "DECIMAL",
+            "ROLLUP",
+            {
+                "source": str(lines["total"].id),
+                "function": "sum",
+                "scope": "children",
+                "issue_type": str(lines["type"].id),
+            },
+        )
+
+        refresh_derived_values(project.id)
+
+        assert values(net) == {"Invoice 7": (Decimal("3851.5"), True)}
+
+    def test_a_changed_price_updates_the_total(
+        self, session_client, workspace, project, lines, django_capture_on_commit_callbacks
+    ):
+        refresh_derived_values(project.id)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            response = session_client.put(
+                values_url(workspace, project, lines["Line 3"]), {str(lines["price"].id): "10"}, format="json"
+            )
+
+        assert response.status_code == status.HTTP_200_OK, response.data
+        assert values(lines["total"])["Line 3"] == (Decimal("40"), True)
+
+    def test_creating_a_calculated_property_through_the_api(self, session_client, workspace, project, lines):
+        response = session_client.post(
+            properties_url(workspace, project),
+            {
+                "name": "Gross",
+                "display_name": "Gross",
+                "property_type": "DECIMAL",
+                "derivation": "FORMULA",
+                "derivation_config": {"multiply": [str(lines["quantity"].id), str(lines["price"].id)]},
+            },
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        assert response.data["derivation_config"] == {"multiply": [str(lines["quantity"].id), str(lines["price"].id)]}
+        assert IssuePropertyValue.objects.filter(property_id=response.data["id"], is_derived=True).count() == 2
+
+    @pytest.mark.parametrize(
+        "make_config, property_type, message",
+        [
+            (lambda lines: {"multiply": [str(lines["quantity"].id)]}, "DECIMAL", "2 to 5"),
+            (lambda lines: {"multiply": "x"}, "DECIMAL", "2 to 5"),
+            (lambda lines: {"multiply": [str(lines["quantity"].id), str(lines["price"].id)]}, "TEXT", "DECIMAL"),
+            (lambda lines: {"multiply": [str(lines["quantity"].id), str(lines["total"].id)]}, "DECIMAL", "derived"),
+        ],
+    )
+    def test_rejects_invalid_formulas(
+        self, session_client, workspace, project, lines, make_config, property_type, message
+    ):
+        response = session_client.post(
+            properties_url(workspace, project),
+            {
+                "name": "Bad",
+                "display_name": "Bad",
+                "property_type": property_type,
+                "derivation": "FORMULA",
+                "derivation_config": make_config(lines),
+            },
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert message in str(response.data)
+
+    def test_rejects_a_factor_that_is_not_a_number(self, session_client, workspace, project, lines):
+        note = prop(project, "Note", "TEXT")
+
+        response = session_client.post(
+            properties_url(workspace, project),
+            {
+                "name": "Bad",
+                "display_name": "Bad",
+                "property_type": "DECIMAL",
+                "derivation": "FORMULA",
+                "derivation_config": {"multiply": [str(lines["quantity"].id), str(note.id)]},
+            },
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "not a number property" in str(response.data)
+
+    def test_the_total_cannot_be_set(self, session_client, workspace, project, lines):
+        response = session_client.put(
+            values_url(workspace, project, lines["Line 1"]), {str(lines["total"].id): "5"}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "is computed and cannot be set" in str(response.data)
+
+    def test_a_factor_cannot_be_deleted_or_become_computed(self, session_client, workspace, project, lines):
+        deleted = session_client.delete(properties_url(workspace, project, lines["price"]))
+        assert deleted.status_code == status.HTTP_400_BAD_REQUEST
+        assert "Total" in deleted.data["error"]
+
+        IssuePropertyValue.objects.filter(property=lines["price"]).delete(soft=False)
+        changed = session_client.patch(
+            properties_url(workspace, project, lines["price"]),
+            {"derivation": "ROLLUP", "derivation_config": {"source": "items", "function": "count"}},
+            format="json",
+        )
+        assert changed.status_code == status.HTTP_400_BAD_REQUEST
+        assert "stay a source" in str(changed.data)

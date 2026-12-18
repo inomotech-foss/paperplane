@@ -10,7 +10,7 @@ export type TPropertyDecision =
   | { kind: "drop" }
   | { kind: "target"; targetId: string; options: Record<string, string | null> };
 
-const COMPUTED = new Set(["LOOKUP", "ROLLUP"]);
+const COMPUTED = new Set(["LOOKUP", "ROLLUP", "FORMULA"]);
 
 /** Properties of the new type that can hold the values of `source`. */
 export const getCompatibleTargets = (

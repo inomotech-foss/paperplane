@@ -508,6 +508,8 @@
       "lookup_help": "Leluhur terdekat dari suatu tipe, atau salah satu nilainya",
       "rollup": "Diakumulasi dari bawah",
       "rollup_help": "Jumlah, hitungan, tanggal paling awal… item di bawahnya",
+      "formula": "Calculated",
+      "formula_help": "The product of number fields of the same work item, e.g. quantity × unit price",
       "ancestor_type": "Tipe leluhur",
       "pick_type": "Pilih tipe",
       "take": "Ambil",
@@ -539,7 +541,11 @@
         "latest": "Paling akhir",
         "count_true": "Jumlah dicentang",
         "percent_true": "% dicentang"
-      }
+      },
+      "times": "×",
+      "pick_number": "Choose a number field",
+      "add_factor": "Add a number field",
+      "remove_factor": "Remove"
     },
     "table": {
       "rows": "{count} rows",
@@ -597,5 +603,21 @@
     "children_span": "{count, plural, other {# item di bawahnya}}: {start} – {end}",
     "starts_early": "{count, plural, other {Mulai # hari sebelum item ini}}",
     "ends_late": "{count, plural, other {Berakhir # hari setelah item ini}}"
+  },
+  "sub_work_item_table": {
+    "name": "Name",
+    "total": "Total",
+    "add_placeholder": "Add a row: type a name and press Enter",
+    "add_error": "The work item could not be added",
+    "show_table": "Show as a table",
+    "show_list": "Show as a list"
+  },
+  "work_item_lock": {
+    "locked": "Locked by {holder}",
+    "locked_parent": "Locked with its parent by {holder}",
+    "read_only": "read-only",
+    "unlock": "Unlock",
+    "unlock_reason": "Why are you unlocking it?",
+    "unlock_error": "The work item could not be unlocked"
   }
 }

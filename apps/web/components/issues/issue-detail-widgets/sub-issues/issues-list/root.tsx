@@ -32,6 +32,8 @@ type Props = {
   ) => void;
   subIssueOperations: TSubIssueOperations;
   storeType: EIssuesStoreType;
+  /** Only list these children (the rest shows elsewhere, e.g. line items in the table). */
+  onlyIds?: string[];
 };
 
 export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Props) {
@@ -45,6 +47,7 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
     subIssueOperations,
     storeType = EIssuesStoreType.PROJECT,
     spacingLeft = 0,
+    onlyIds,
   } = props;
   const { t } = useTranslation();
   // store hooks
@@ -72,12 +75,15 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
     (groupId: string) => {
       if (isRootLevel) {
         const groupedSubIssues = getGroupedSubWorkItems(rootIssueId);
-        return groupedSubIssues?.[groupId] ?? [];
+        const ids = groupedSubIssues?.[groupId] ?? [];
+        if (!onlyIds) return ids;
+        const shown = new Set(onlyIds);
+        return ids.filter((id) => shown.has(id));
       }
       const subIssueIds = subIssuesByIssueId(parentIssueId);
       return subIssueIds ?? [];
     },
-    [isRootLevel, subIssuesByIssueId, rootIssueId, getGroupedSubWorkItems, parentIssueId]
+    [isRootLevel, subIssuesByIssueId, rootIssueId, getGroupedSubWorkItems, parentIssueId, onlyIds]
   );
 
   return (

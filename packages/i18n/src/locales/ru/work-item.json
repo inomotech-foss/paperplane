@@ -508,6 +508,8 @@
       "lookup_help": "Ближайший предок типа или одно из его значений",
       "rollup": "Сводится снизу",
       "rollup_help": "Сумма, количество, самая ранняя дата… элементов ниже",
+      "formula": "Calculated",
+      "formula_help": "The product of number fields of the same work item, e.g. quantity × unit price",
       "ancestor_type": "Тип предка",
       "pick_type": "Выберите тип",
       "take": "Взять",
@@ -539,7 +541,11 @@
         "latest": "Самая поздняя",
         "count_true": "Отмеченных",
         "percent_true": "% отмеченных"
-      }
+      },
+      "times": "×",
+      "pick_number": "Choose a number field",
+      "add_factor": "Add a number field",
+      "remove_factor": "Remove"
     },
     "table": {
       "rows": "{count} rows",
@@ -597,5 +603,21 @@
     "children_span": "{count, plural, one {# элемент ниже} few {# элемента ниже} other {# элементов ниже}}: {start} – {end}",
     "starts_early": "{count, plural, one {Начинается на # день раньше этого элемента} few {Начинается на # дня раньше этого элемента} other {Начинается на # дней раньше этого элемента}}",
     "ends_late": "{count, plural, one {Заканчивается на # день позже этого элемента} few {Заканчивается на # дня позже этого элемента} other {Заканчивается на # дней позже этого элемента}}"
+  },
+  "sub_work_item_table": {
+    "name": "Name",
+    "total": "Total",
+    "add_placeholder": "Add a row: type a name and press Enter",
+    "add_error": "The work item could not be added",
+    "show_table": "Show as a table",
+    "show_list": "Show as a list"
+  },
+  "work_item_lock": {
+    "locked": "Locked by {holder}",
+    "locked_parent": "Locked with its parent by {holder}",
+    "read_only": "read-only",
+    "unlock": "Unlock",
+    "unlock_reason": "Why are you unlocking it?",
+    "unlock_error": "The work item could not be unlocked"
   }
 }

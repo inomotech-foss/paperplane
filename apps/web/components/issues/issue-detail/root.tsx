@@ -24,6 +24,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { useAppRouter } from "@/hooks/use-app-router";
 // local components
 import { IssuePeekOverview } from "../peek-overview";
+import { useWorkItemLock } from "./lock";
 import { IssueMainContent } from "./main-content";
 import { IssueDetailsSidebar } from "./sidebar";
 
@@ -217,13 +218,16 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
 
   // issue details
   const issue = getIssueById(issueId);
+  // a work item someone else holds a lock on is read-only
+  const { isLockedForMe, isLoaded: isLockLoaded } = useWorkItemLock(workspaceSlug, projectId, issueId);
   // checking if issue is editable, based on user role
-  const isEditable = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.PROJECT,
-    workspaceSlug,
-    projectId
-  );
+  const isEditable =
+    allowPermissions(
+      [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
+      EUserPermissionsLevel.PROJECT,
+      workspaceSlug,
+      projectId
+    ) && !isLockedForMe;
 
   return (
     <>
@@ -237,8 +241,9 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
             onClick: () => router.push(`/${workspaceSlug}/projects/${projectId}/issues`),
           }}
         />
-      ) : (
-        <div className="flex h-full w-full overflow-hidden">
+      ) : !isLockLoaded ? null : (
+        // remount when the lock changes: editors cannot switch between editable and read-only
+        <div key={isLockedForMe ? "locked" : "open"} className="flex h-full w-full overflow-hidden">
           <div className="h-full w-full space-y-6 overflow-y-auto px-9 py-5">
             <IssueMainContent
               workspaceSlug={workspaceSlug}

@@ -5,7 +5,7 @@
  */
 
 import { sortBy } from "lodash-es";
-import { ChevronDown, ChevronRight, CornerDownRight, Pencil, Sigma, Trash2 } from "lucide-react";
+import { Calculator, ChevronDown, ChevronRight, CornerDownRight, Pencil, Sigma, Trash2 } from "lucide-react";
 import { observer } from "mobx-react";
 import { useState } from "react";
 // plane imports
@@ -22,6 +22,12 @@ import type { TCustomPropertyOperationsCallbacks } from "./create-update-form";
 import { CreateUpdateCustomPropertyForm, getPropertyTypeLabelKey } from "./create-update-form";
 import type { TCustomPropertyOptionOperationsCallbacks } from "./options-list";
 import { CustomPropertyOptionsList } from "./options-list";
+
+function DerivationIcon(props: { derivation: TIssueCustomProperty["derivation"] }) {
+  if (props.derivation === "ROLLUP") return <Sigma className="size-3 flex-shrink-0" />;
+  if (props.derivation === "FORMULA") return <Calculator className="size-3 flex-shrink-0" />;
+  return <CornerDownRight className="size-3 flex-shrink-0" />;
+}
 
 type TCustomPropertyItemProps = {
   property: TIssueCustomProperty;
@@ -96,11 +102,7 @@ export const CustomPropertyItem = observer(function CustomPropertyItem(props: TC
           </span>
           {derivationSummary && (
             <span className="flex min-w-0 items-center gap-1 truncate text-11 text-tertiary">
-              {property.derivation === "ROLLUP" ? (
-                <Sigma className="size-3 flex-shrink-0" />
-              ) : (
-                <CornerDownRight className="size-3 flex-shrink-0" />
-              )}
+              <DerivationIcon derivation={property.derivation} />
               <span className="truncate">{derivationSummary}</span>
             </span>
           )}

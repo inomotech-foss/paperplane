@@ -54,6 +54,8 @@ export interface IIssueCustomPropertyStore {
   fetchProjectProperties: (workspaceSlug: string, projectId: string) => Promise<TIssueCustomProperty[]>;
   fetchBulkValues: (workspaceSlug: string, projectId: string) => Promise<void>;
   fetchIssueValues: (workspaceSlug: string, projectId: string, issueId: string) => Promise<void>;
+  /** Fetches the values of some work items of a project, e.g. the children shown in a table. */
+  fetchValuesForIssues: (workspaceSlug: string, projectId: string, issueIds: string[]) => Promise<void>;
   // crud actions
   createProperty: (
     workspaceSlug: string,
@@ -114,6 +116,7 @@ export class IssueCustomPropertyStore implements IIssueCustomPropertyStore {
       fetchProjectProperties: action,
       fetchBulkValues: action,
       fetchIssueValues: action,
+      fetchValuesForIssues: action,
       createProperty: action,
       updateProperty: action,
       deleteProperty: action,
@@ -238,6 +241,15 @@ export class IssueCustomPropertyStore implements IIssueCustomPropertyStore {
         });
       });
     });
+
+  fetchValuesForIssues = async (workspaceSlug: string, projectId: string, issueIds: string[]) => {
+    if (issueIds.length === 0) return;
+    const response = await this.customPropertyService.getBulkValues(workspaceSlug, projectId, issueIds);
+    runInAction(() => {
+      // a work item without values is missing from the response: record that it has none
+      issueIds.forEach((issueId) => set(this.issueValuesMap, [issueId], response[issueId] ?? {}));
+    });
+  };
 
   /**
    * Fetches the custom property values of a single work item.

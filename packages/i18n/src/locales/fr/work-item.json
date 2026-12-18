@@ -508,6 +508,8 @@
       "lookup_help": "L'ancêtre le plus proche d'un type, ou l'une de ses valeurs",
       "rollup": "Agrégée depuis le bas",
       "rollup_help": "Somme, nombre, date la plus ancienne… des éléments en dessous",
+      "formula": "Calculated",
+      "formula_help": "The product of number fields of the same work item, e.g. quantity × unit price",
       "ancestor_type": "Type d'ancêtre",
       "pick_type": "Choisir un type",
       "take": "Prendre",
@@ -539,7 +541,11 @@
         "latest": "Plus récente",
         "count_true": "Nombre cochés",
         "percent_true": "% cochés"
-      }
+      },
+      "times": "×",
+      "pick_number": "Choose a number field",
+      "add_factor": "Add a number field",
+      "remove_factor": "Remove"
     },
     "table": {
       "rows": "{count} rows",
@@ -597,5 +603,21 @@
     "children_span": "{count, plural, one {# élément en dessous} other {# éléments en dessous}} : {start} – {end}",
     "starts_early": "{count, plural, one {Commence # jour avant cet élément} other {Commence # jours avant cet élément}}",
     "ends_late": "{count, plural, one {Se termine # jour après cet élément} other {Se termine # jours après cet élément}}"
+  },
+  "sub_work_item_table": {
+    "name": "Name",
+    "total": "Total",
+    "add_placeholder": "Add a row: type a name and press Enter",
+    "add_error": "The work item could not be added",
+    "show_table": "Show as a table",
+    "show_list": "Show as a list"
+  },
+  "work_item_lock": {
+    "locked": "Locked by {holder}",
+    "locked_parent": "Locked with its parent by {holder}",
+    "read_only": "read-only",
+    "unlock": "Unlock",
+    "unlock_reason": "Why are you unlocking it?",
+    "unlock_error": "The work item could not be unlocked"
   }
 }

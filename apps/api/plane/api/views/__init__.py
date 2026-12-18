@@ -137,3 +137,5 @@ from .issue_type import (
     WorkspaceIssueTypeListCreateAPIEndpoint,
     WorkspaceIssueTypeDetailAPIEndpoint,
 )
+
+from .issue_lock import WorkItemLockAPIEndpoint

@@ -508,6 +508,8 @@
       "lookup_help": "De dichtstbijzijnde voorouder van een type, of een van zijn waarden",
       "rollup": "Samengevat van onderliggende items",
       "rollup_help": "Som, aantal, vroegste datum… van de werkitems eronder",
+      "formula": "Calculated",
+      "formula_help": "The product of number fields of the same work item, e.g. quantity × unit price",
       "ancestor_type": "Type voorouder",
       "pick_type": "Kies een type",
       "take": "Neem",
@@ -539,7 +541,11 @@
         "latest": "Laatste",
         "count_true": "Aantal aangevinkt",
         "percent_true": "% aangevinkt"
-      }
+      },
+      "times": "×",
+      "pick_number": "Choose a number field",
+      "add_factor": "Add a number field",
+      "remove_factor": "Remove"
     },
     "table": {
       "rows": "{count} rows",
@@ -597,5 +603,21 @@
     "children_span": "{count, plural, one {# werkitem eronder} other {# werkitems eronder}}: {start} – {end}",
     "starts_early": "{count, plural, one {Begint # dag vóór dit item} other {Begint # dagen vóór dit item}}",
     "ends_late": "{count, plural, one {Eindigt # dag na dit item} other {Eindigt # dagen na dit item}}"
+  },
+  "sub_work_item_table": {
+    "name": "Name",
+    "total": "Total",
+    "add_placeholder": "Add a row: type a name and press Enter",
+    "add_error": "The work item could not be added",
+    "show_table": "Show as a table",
+    "show_list": "Show as a list"
+  },
+  "work_item_lock": {
+    "locked": "Locked by {holder}",
+    "locked_parent": "Locked with its parent by {holder}",
+    "read_only": "read-only",
+    "unlock": "Unlock",
+    "unlock_reason": "Why are you unlocking it?",
+    "unlock_error": "The work item could not be unlocked"
   }
 }

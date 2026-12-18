@@ -1,0 +1,86 @@
+/**
+ * Copyright (c) 2023-present Plane Software, Inc. and contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ */
+
+import { describe, expect, it } from "vitest";
+import type { TIssueCustomProperty } from "@plane/types";
+import { EIssueLayoutTypes } from "@plane/types";
+import {
+  getSubWorkItemColumns,
+  getSummedColumnIds,
+  getTableTypeIds,
+  showsSubWorkItemTable,
+  sumNumbers,
+} from "./columns";
+
+const property = (fields: Partial<TIssueCustomProperty>): TIssueCustomProperty => ({
+  id: "p",
+  name: "p",
+  display_name: "P",
+  property_type: "DECIMAL",
+  is_multi: false,
+  relation_type: null,
+  is_active: true,
+  is_required: false,
+  sort_order: 1,
+  settings: {},
+  options: [],
+  project: "project",
+  workspace: "workspace",
+  issue_type: null,
+  derivation: "NONE",
+  derivation_config: {},
+  ...fields,
+});
+
+describe("sub-work item table", () => {
+  it("shows the fields of the children's types, not the shared ones", () => {
+    const quantity = property({ id: "qty", issue_type: "line" });
+    const price = property({ id: "price", issue_type: "line" });
+    const customer = property({ id: "customer" });
+    const poNumber = property({ id: "po", issue_type: "invoice" });
+    const rows = property({ id: "rows", issue_type: "line", property_type: "TABLE" });
+
+    expect(getSubWorkItemColumns([quantity, customer, poNumber, price, rows], ["line", null, "line"])).toEqual([
+      quantity,
+      price,
+    ]);
+    expect(getSubWorkItemColumns([quantity], [undefined])).toEqual([]);
+  });
+
+  it("puts only children of types with fields in the table", () => {
+    const quantity = property({ id: "qty", issue_type: "line" });
+    expect(getTableTypeIds([quantity])).toEqual(new Set(["line"]));
+    expect(getTableTypeIds([])).toEqual(new Set());
+  });
+
+  it("sums the columns a roll-up adds up", () => {
+    const net = property({
+      id: "net",
+      derivation: "ROLLUP",
+      derivation_config: { source: "total", function: "sum", scope: "children", issue_type: null, include_self: false },
+    });
+    const count = property({
+      id: "count",
+      derivation: "ROLLUP",
+      derivation_config: { source: "qty", function: "count", scope: "children", issue_type: null, include_self: false },
+    });
+    expect(getSummedColumnIds([net, count, property({ id: "qty" })])).toEqual(new Set(["total"]));
+  });
+
+  it("sums the numbers a column has", () => {
+    expect(sumNumbers([3601.5, 250, null, undefined])).toBe(3851.5);
+    expect(sumNumbers(["2", "", "x"])).toBe(2);
+    expect(sumNumbers([null, undefined])).toBeUndefined();
+  });
+
+  it("shows a table for children with fields, unless the list is picked", () => {
+    expect(showsSubWorkItemTable(undefined, 3)).toBe(true);
+    expect(showsSubWorkItemTable(undefined, 0)).toBe(false);
+    expect(showsSubWorkItemTable(EIssueLayoutTypes.LIST, 3)).toBe(false);
+    expect(showsSubWorkItemTable(EIssueLayoutTypes.SPREADSHEET, 3)).toBe(true);
+    expect(showsSubWorkItemTable(EIssueLayoutTypes.SPREADSHEET, 0)).toBe(false);
+  });
+});

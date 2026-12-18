@@ -12,12 +12,19 @@ import {
   ISSUE_DISPLAY_FILTERS_BY_PAGE,
   SUB_WORK_ITEM_AVAILABLE_FILTERS_FOR_WORK_ITEM_PAGE,
 } from "@plane/constants";
+import { Icon } from "@makeplane/propel/components/icon";
+import { IconButton } from "@makeplane/propel/components/icon-button";
+import { Tooltip } from "@makeplane/propel/components/tooltip";
+import { useTranslation } from "@plane/i18n";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties, IIssueFilterOptions } from "@plane/types";
+import { EIssueLayoutTypes } from "@plane/types";
+import { List, Table2 } from "lucide-react";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { SubIssueDisplayFilters } from "./display-filters";
 import { SubIssueFilters } from "./filters";
+import { useSubWorkItemTable } from "./issues-table/use-columns";
 import { SubIssuesActionButton } from "./quick-action-button";
 
 type TSubWorkItemTitleActionsProps = {
@@ -28,6 +35,8 @@ type TSubWorkItemTitleActionsProps = {
 
 export const SubWorkItemTitleActions = observer(function SubWorkItemTitleActions(props: TSubWorkItemTitleActionsProps) {
   const { disabled, parentId, projectId } = props;
+  const { t } = useTranslation();
+  const table = useSubWorkItemTable(projectId, parentId);
 
   // store hooks
   const {
@@ -91,6 +100,21 @@ export const SubWorkItemTitleActions = observer(function SubWorkItemTitleActions
         e.preventDefault();
       }}
     >
+      {table.canShowTable && (
+        <Tooltip label={t(table.showsTable ? "sub_work_item_table.show_list" : "sub_work_item_table.show_table")}>
+          <IconButton
+            variant="ghost"
+            size="sm"
+            aria-label={t(table.showsTable ? "sub_work_item_table.show_list" : "sub_work_item_table.show_table")}
+            icon={<Icon icon={table.showsTable ? List : Table2} />}
+            onClick={() =>
+              handleDisplayFilters({
+                layout: table.showsTable ? EIssueLayoutTypes.LIST : EIssueLayoutTypes.SPREADSHEET,
+              })
+            }
+          />
+        </Tooltip>
+      )}
       <SubIssueDisplayFilters
         layoutDisplayFiltersOptions={layoutDisplayFiltersOptions}
         displayProperties={subIssueFilters?.displayProperties ?? {}}

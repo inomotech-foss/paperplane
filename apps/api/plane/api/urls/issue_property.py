@@ -13,7 +13,14 @@ from plane.api.views import (
     IssuePropertyValueAPIEndpoint,
 )
 
+from plane.api.views import WorkItemLockAPIEndpoint
+
 urlpatterns = [
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/work-items/<uuid:work_item_id>/lock/",
+        WorkItemLockAPIEndpoint.as_view(http_method_names=["get", "post", "delete"]),
+        name="work-item-lock",
+    ),
     path(
         "workspaces/<str:slug>/projects/<uuid:project_id>/work-item-properties/",
         IssuePropertyListCreateAPIEndpoint.as_view(http_method_names=["get", "post"]),

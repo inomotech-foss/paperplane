@@ -508,6 +508,8 @@
       "lookup_help": "The nearest ancestor of a type, or one of its values",
       "rollup": "Rolled up from below",
       "rollup_help": "Sum, count, earliest date… of the work items below",
+      "formula": "Calculated",
+      "formula_help": "The product of number fields of the same work item, e.g. quantity × unit price",
       "ancestor_type": "Ancestor type",
       "pick_type": "Choose a type",
       "take": "Take",
@@ -527,7 +529,7 @@
       "summary_lookup_property": "{property} of the {type} above",
       "summary_rollup": "{function} of {source} below",
       "summary_rollup_typed": "{function} of {source} of {type} below",
-      "computed_readonly": "Computed from the work item hierarchy",
+      "computed_readonly": "Computed, so it cannot be set here",
       "inherited_from": "Inherited from",
       "functions": {
         "sum": "Sum",
@@ -539,7 +541,11 @@
         "latest": "Latest",
         "count_true": "Count of checked",
         "percent_true": "% checked"
-      }
+      },
+      "times": "×",
+      "pick_number": "Choose a number field",
+      "add_factor": "Add a number field",
+      "remove_factor": "Remove"
     },
     "table": {
       "rows": "{count} rows",
@@ -597,5 +603,21 @@
     "children_span": "{count, plural, one {# work item below} other {# work items below}}: {start} – {end}",
     "starts_early": "{count, plural, one {Starts # day before this item} other {Starts # days before this item}}",
     "ends_late": "{count, plural, one {Ends # day after this item} other {Ends # days after this item}}"
+  },
+  "sub_work_item_table": {
+    "name": "Name",
+    "total": "Total",
+    "add_placeholder": "Add a row: type a name and press Enter",
+    "add_error": "The work item could not be added",
+    "show_table": "Show as a table",
+    "show_list": "Show as a list"
+  },
+  "work_item_lock": {
+    "locked": "Locked by {holder}",
+    "locked_parent": "Locked with its parent by {holder}",
+    "read_only": "read-only",
+    "unlock": "Unlock",
+    "unlock_reason": "Why are you unlocking it?",
+    "unlock_error": "The work item could not be unlocked"
   }
 }

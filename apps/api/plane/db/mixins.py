@@ -56,10 +56,31 @@ def current_user_id():
     return user.id
 
 
+# Checks that run before bulk writes, which skip the save and delete signals:
+# {model: callable(objs_or_queryset)}. A check refuses a write by raising. Registered by
+# the features that guard records, e.g. work item locks (plane.utils.issue_lock).
+WRITE_GUARDS = {}
+
+
 class AuditQuerySet(models.QuerySet):
+    def _guard_write(self, objs=None):
+        guard = WRITE_GUARDS.get(self.model)
+        if guard is not None:
+            guard(self if objs is None else objs)
+
+    def update(self, **kwargs):
+        self._guard_write()
+        return super().update(**kwargs)
+
+    def bulk_update(self, objs, *args, **kwargs):
+        objs = list(objs)
+        self._guard_write(objs)
+        return super().bulk_update(objs, *args, **kwargs)
+
     def bulk_create(self, objs, *args, **kwargs):
         """Record the creator as save() does, which bulk_create skips."""
         objs = list(objs)
+        self._guard_write(objs)
         try:
             self.model._meta.get_field("created_by")
         except FieldDoesNotExist:

@@ -14,6 +14,7 @@ import { useTranslation } from "@plane/i18n";
 import type {
   TIssueCustomProperty,
   TIssueCustomPropertyDerivation,
+  TIssueCustomPropertyFormulaConfig,
   TIssueCustomPropertyLookupConfig,
   TIssueCustomPropertyRollupConfig,
   TIssueCustomPropertyRollupFunction,
@@ -24,7 +25,7 @@ import { cn } from "@plane/utils";
 import { CustomPropertyIcon } from "@/components/issues/issue-detail/custom-properties/property-icon";
 import { useIssueCustomProperties } from "@/hooks/store/use-issue-custom-properties";
 import { useIssueTypes } from "@/hooks/store/use-issue-types";
-import { ROLLUP_BUILTIN_SOURCES, getRollupFunctions } from "./derivation";
+import { MAX_FORMULA_FACTORS, ROLLUP_BUILTIN_SOURCES, getRollupFunctions } from "./derivation";
 
 function FieldLabel(props: { children: React.ReactNode }) {
   return <span className="text-11 whitespace-nowrap text-tertiary">{props.children}</span>;
@@ -80,6 +81,64 @@ function PickOne<T extends string>(props: {
   );
 }
 
+/** The number fields a calculated field multiplies: one picker per factor, and one to add another. */
+function FormulaFactors(props: {
+  formula: TIssueCustomPropertyFormulaConfig;
+  onChange: (formula: TIssueCustomPropertyFormulaConfig) => void;
+  factors: TIssueCustomProperty[];
+}) {
+  const { formula, onChange, factors } = props;
+  const { t } = useTranslation();
+  const REMOVE = "__remove__";
+  // each field once: a product with the same factor twice is not what anyone means
+  const chosen = new Set(formula.multiply);
+  const optionsFor = (current: string | null) =>
+    factors
+      .filter((property) => property.id === current || !chosen.has(property.id))
+      .map((property) => ({ value: property.id, label: property.display_name, icon: propertyIcon(property) }));
+  const setFactor = (index: number, value: string) =>
+    onChange({
+      multiply:
+        value === REMOVE
+          ? formula.multiply.filter((_, position) => position !== index)
+          : formula.multiply.map((id, position) => (position === index ? value : id)),
+    });
+
+  return (
+    <>
+      {formula.multiply.map((factorId, index) => (
+        <span key={factorId} className="flex items-center gap-x-3">
+          {index > 0 && <FieldLabel>{t("work_item_custom_properties.derivation.times")}</FieldLabel>}
+          <PickOne
+            value={factorId}
+            onChange={(value) => setFactor(index, value)}
+            placeholder={t("work_item_custom_properties.derivation.pick_number")}
+            options={[
+              ...optionsFor(factorId),
+              { value: REMOVE, label: t("work_item_custom_properties.derivation.remove_factor") },
+            ]}
+          />
+        </span>
+      ))}
+      {formula.multiply.length < MAX_FORMULA_FACTORS && (
+        <span className="flex items-center gap-x-3">
+          {formula.multiply.length > 0 && <FieldLabel>{t("work_item_custom_properties.derivation.times")}</FieldLabel>}
+          <PickOne
+            value=""
+            onChange={(value) => onChange({ multiply: [...formula.multiply, value] })}
+            placeholder={t(
+              formula.multiply.length === 0
+                ? "work_item_custom_properties.derivation.pick_number"
+                : "work_item_custom_properties.derivation.add_factor"
+            )}
+            options={optionsFor(null)}
+          />
+        </span>
+      )}
+    </>
+  );
+}
+
 type TDerivationSettingsProps = {
   derivation: TIssueCustomPropertyDerivation;
   onDerivationChange: (derivation: TIssueCustomPropertyDerivation) => void;
@@ -87,6 +146,10 @@ type TDerivationSettingsProps = {
   onLookupChange: (lookup: TIssueCustomPropertyLookupConfig) => void;
   rollup: TIssueCustomPropertyRollupConfig;
   onRollupChange: (rollup: TIssueCustomPropertyRollupConfig) => void;
+  formula: TIssueCustomPropertyFormulaConfig;
+  onFormulaChange: (formula: TIssueCustomPropertyFormulaConfig) => void;
+  /** The number properties a formula can multiply. */
+  formulaFactors: TIssueCustomProperty[];
   /** The functions that fit the roll-up source. */
   rollupFunctions: TIssueCustomPropertyRollupFunction[];
   /** The properties a value can be looked up or rolled up from. */
@@ -102,6 +165,9 @@ export const DerivationSettings = observer(function DerivationSettings(props: TD
     onLookupChange: setLookup,
     rollup,
     onRollupChange: setRollup,
+    formula,
+    onFormulaChange: setFormula,
+    formulaFactors,
     rollupFunctions,
     sourceProperties,
   } = props;
@@ -184,6 +250,8 @@ export const DerivationSettings = observer(function DerivationSettings(props: TD
           </label>
         </>
       )}
+
+      {derivation === "FORMULA" && <FormulaFactors formula={formula} onChange={setFormula} factors={formulaFactors} />}
 
       {derivation === "ROLLUP" && (
         <>
