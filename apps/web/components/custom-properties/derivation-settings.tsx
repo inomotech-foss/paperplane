@@ -91,9 +91,10 @@ function FormulaFactors(props: {
   const { t } = useTranslation();
   const REMOVE = "__remove__";
   // each field once: a product with the same factor twice is not what anyone means
+  const chosen = new Set(formula.multiply);
   const optionsFor = (current: string | null) =>
     factors
-      .filter((property) => property.id === current || !formula.multiply.includes(property.id))
+      .filter((property) => property.id === current || !chosen.has(property.id))
       .map((property) => ({ value: property.id, label: property.display_name, icon: propertyIcon(property) }));
   const setFactor = (index: number, value: string) =>
     onChange({

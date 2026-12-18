@@ -76,7 +76,9 @@ export const SubIssuesListRoot = observer(function SubIssuesListRoot(props: Prop
       if (isRootLevel) {
         const groupedSubIssues = getGroupedSubWorkItems(rootIssueId);
         const ids = groupedSubIssues?.[groupId] ?? [];
-        return onlyIds ? ids.filter((id) => onlyIds.includes(id)) : ids;
+        if (!onlyIds) return ids;
+        const shown = new Set(onlyIds);
+        return ids.filter((id) => shown.has(id));
       }
       const subIssueIds = subIssuesByIssueId(parentIssueId);
       return subIssueIds ?? [];

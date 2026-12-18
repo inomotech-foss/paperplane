@@ -11,7 +11,7 @@ import { useTranslation } from "@plane/i18n";
 import { setToast } from "@plane/blocks/toast";
 import type { TIssue, TIssueCustomProperty, TIssueCustomPropertyValue, TSubIssueOperations } from "@plane/types";
 import { EIssuesStoreType } from "@plane/types";
-import { cn, generateWorkItemLink } from "@plane/utils";
+import { cn } from "@plane/utils";
 // components
 import { CustomPropertyIcon } from "@/components/issues/issue-detail/custom-properties/property-icon";
 import { formatTableDecimal } from "@/components/issues/issue-detail/custom-properties/table-math";
@@ -69,14 +69,6 @@ const SubWorkItemRow = observer(function SubWorkItemRow(props: {
     }
   };
 
-  const link = generateWorkItemLink({
-    workspaceSlug,
-    projectId: workItem.project_id,
-    issueId: workItem.id,
-    projectIdentifier: project?.identifier,
-    sequenceId: workItem.sequence_id,
-  });
-
   return (
     <tr className="group hover:bg-surface-2">
       <td className={cn(cellClassName, "pl-3 whitespace-nowrap")}>
@@ -92,17 +84,14 @@ const SubWorkItemRow = observer(function SubWorkItemRow(props: {
         )}
       </td>
       <td className={cn(cellClassName, "max-w-48 min-w-32")}>
-        <a
-          href={link}
-          onClick={(event) => {
-            event.preventDefault();
-            handleRedirection(workspaceSlug, workItem, isMobile);
-          }}
-          className="block truncate text-13 text-primary hover:underline"
+        <button
+          type="button"
+          onClick={() => handleRedirection(workspaceSlug, workItem, isMobile)}
+          className="block w-full truncate text-left text-13 text-primary hover:underline"
           title={workItem.name}
         >
           {workItem.name}
-        </a>
+        </button>
       </td>
       {columns.map((property) => (
         <td key={property.id} className={cn(cellClassName, "min-w-20 whitespace-nowrap")}>

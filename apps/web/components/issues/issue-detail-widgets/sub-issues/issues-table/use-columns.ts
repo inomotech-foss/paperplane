@@ -31,7 +31,8 @@ export const useSubWorkItemTable = (projectId: string, parentIssueId: string) =>
   // rows are the children with fields of their own (invoice lines); others (tasks) stay in the list
   const tableTypeIds = getTableTypeIds(columns);
   const workItems = children.filter((workItem) => !!workItem.type_id && tableTypeIds.has(workItem.type_id));
-  const otherIds = children.filter((workItem) => !workItems.includes(workItem)).map((workItem) => workItem.id);
+  const rowIds = new Set(workItems.map((workItem) => workItem.id));
+  const otherIds = children.filter((workItem) => !rowIds.has(workItem.id)).map((workItem) => workItem.id);
   return {
     workItems,
     otherIds,

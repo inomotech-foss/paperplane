@@ -73,18 +73,40 @@ const resolvePropertyType = (
  * The derivation settings being edited in the custom field form: where the values come
  * from, the look-up or roll-up settings, and what follows from them.
  */
+/** The settings a property starts the form with: its own, or the defaults for a new one. */
+const initialSettings = (property: TIssueCustomProperty | undefined) => ({
+  derivation: property?.derivation ?? "NONE",
+  lookup: (property && getLookupConfig(property)) || DEFAULT_LOOKUP,
+  rollup: (property && getRollupConfig(property)) || DEFAULT_ROLLUP,
+  formula: (property && getFormulaConfig(property)) || { multiply: [] },
+});
+
+/** The config sent for a derivation: its own settings, nothing for the others. */
+const configFor = (
+  derivation: TIssueCustomPropertyDerivation,
+  settings: {
+    lookup: TIssueCustomPropertyLookupConfig;
+    rollup: TIssueCustomPropertyRollupConfig;
+    formula: TIssueCustomPropertyFormulaConfig;
+  }
+):
+  | TIssueCustomPropertyLookupConfig
+  | TIssueCustomPropertyRollupConfig
+  | TIssueCustomPropertyFormulaConfig
+  | Record<string, never> => {
+  if (derivation === "LOOKUP") return settings.lookup;
+  if (derivation === "ROLLUP") return settings.rollup;
+  if (derivation === "FORMULA") return settings.formula;
+  return {};
+};
+
 export const useDerivationDraft = (projectId: string | undefined, propertyToUpdate?: TIssueCustomProperty) => {
   const { getProjectProperties, getPropertyById } = useIssueCustomProperties();
-  const [derivation, setDerivation] = useState<TIssueCustomPropertyDerivation>(propertyToUpdate?.derivation ?? "NONE");
-  const [lookup, setLookup] = useState<TIssueCustomPropertyLookupConfig>(
-    (propertyToUpdate && getLookupConfig(propertyToUpdate)) || DEFAULT_LOOKUP
-  );
-  const [rollup, setRollup] = useState<TIssueCustomPropertyRollupConfig>(
-    (propertyToUpdate && getRollupConfig(propertyToUpdate)) || DEFAULT_ROLLUP
-  );
-  const [formula, setFormula] = useState<TIssueCustomPropertyFormulaConfig>(
-    (propertyToUpdate && getFormulaConfig(propertyToUpdate)) || { multiply: [] }
-  );
+  const [initial] = useState(() => initialSettings(propertyToUpdate));
+  const [derivation, setDerivation] = useState<TIssueCustomPropertyDerivation>(initial.derivation);
+  const [lookup, setLookup] = useState<TIssueCustomPropertyLookupConfig>(initial.lookup);
+  const [rollup, setRollup] = useState<TIssueCustomPropertyRollupConfig>(initial.rollup);
+  const [formula, setFormula] = useState<TIssueCustomPropertyFormulaConfig>(initial.formula);
 
   // a property cannot derive from itself or from another computed one
   const otherProperties = (getProjectProperties(projectId) ?? []).filter(
@@ -97,14 +119,7 @@ export const useDerivationDraft = (projectId: string | undefined, propertyToUpda
     ? null
     : getPropertyById(rollup.source);
 
-  let derivationConfig:
-    | TIssueCustomPropertyLookupConfig
-    | TIssueCustomPropertyRollupConfig
-    | TIssueCustomPropertyFormulaConfig
-    | Record<string, never> = {};
-  if (derivation === "LOOKUP") derivationConfig = lookup;
-  else if (derivation === "ROLLUP") derivationConfig = rollup;
-  else if (derivation === "FORMULA") derivationConfig = formula;
+  const derivationConfig = configFor(derivation, { lookup, rollup, formula });
 
   return {
     derivation,
