@@ -7,6 +7,7 @@
 import useSWR from "swr";
 // services
 import { IssueLockService } from "@/services/issue/issue_lock.service";
+import type { TWorkItemLock } from "@/services/issue/issue_lock.service";
 
 const lockService = new IssueLockService();
 
@@ -17,7 +18,7 @@ export const workItemLockKey = (issueId: string) => `WORK_ITEM_LOCK_${issueId}`;
  * it: the work item is then read-only for the viewer (the API refuses writes with 423).
  */
 export const useWorkItemLock = (workspaceSlug: string | undefined, projectId: string | undefined, issueId: string) => {
-  const { data, error, mutate } = useSWR(
+  const { data, error, mutate } = useSWR<TWorkItemLock | null, Error>(
     workspaceSlug && projectId && issueId ? workItemLockKey(issueId) : null,
     () => lockService.getLock(workspaceSlug ?? "", projectId ?? "", issueId),
     { revalidateOnFocus: true }
