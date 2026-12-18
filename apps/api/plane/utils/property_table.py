@@ -24,6 +24,9 @@ is ignored.
 import re
 from decimal import Decimal, InvalidOperation
 
+# Third party imports
+from rest_framework import serializers
+
 # Module imports
 from plane.utils.issue_property import PropertyValueError, parse_boolean, parse_datetime_value
 
@@ -36,65 +39,73 @@ MAX_TEXT = 10000
 MAX_NAME = 255
 
 
+class TableSettingsError(serializers.ValidationError):
+    """Column definitions the API rejects. Its message is written for the caller and is
+    reported on `settings`, so a serializer can let it propagate as it is."""
+
+    def __init__(self, message):
+        super().__init__({"settings": message})
+
+
 def _text(raw, what, limit):
     if not isinstance(raw, str) or not raw.strip():
-        raise PropertyValueError(f"{what} must be a non-empty string")
+        raise TableSettingsError(f"{what} must be a non-empty string")
     value = raw.strip()
     if len(value) > limit:
-        raise PropertyValueError(f"{what} has at most {limit} characters")
+        raise TableSettingsError(f"{what} has at most {limit} characters")
     return value
 
 
 def validate_table_settings(settings):
     """Check the column definitions of a TABLE property; return the normalized settings.
 
-    Raises PropertyValueError with a message meant for the caller.
+    Raises TableSettingsError with a message meant for the caller.
     """
     if not isinstance(settings, dict):
-        raise PropertyValueError("settings must be an object")
+        raise TableSettingsError("settings must be an object")
     columns = settings.get("columns")
     if not isinstance(columns, list) or not columns:
-        raise PropertyValueError("A table needs settings.columns, a list of at least one column")
+        raise TableSettingsError("A table needs settings.columns, a list of at least one column")
     if len(columns) > MAX_COLUMNS:
-        raise PropertyValueError(f"A table has at most {MAX_COLUMNS} columns")
+        raise TableSettingsError(f"A table has at most {MAX_COLUMNS} columns")
 
     normalized = []
     keys = set()
     for index, column in enumerate(columns, start=1):
         if not isinstance(column, dict):
-            raise PropertyValueError(f"Column {index} must be an object")
+            raise TableSettingsError(f"Column {index} must be an object")
         unknown = set(column) - {"key", "name", "type", "options", "required", "formula"}
         if unknown:
-            raise PropertyValueError(f"Column {index} has unknown fields: {', '.join(sorted(unknown))}")
+            raise TableSettingsError(f"Column {index} has unknown fields: {', '.join(sorted(unknown))}")
         key = column.get("key")
         if not isinstance(key, str) or not COLUMN_KEY.match(key):
-            raise PropertyValueError(
+            raise TableSettingsError(
                 f"Column {index} needs a key of lowercase letters, digits and underscores, starting with a letter"
             )
         if key in keys:
-            raise PropertyValueError(f"Column key '{key}' is used twice")
+            raise TableSettingsError(f"Column key '{key}' is used twice")
         keys.add(key)
         name = _text(column.get("name"), f"The name of column '{key}'", MAX_NAME)
         column_type = column.get("type")
         if column_type not in COLUMN_TYPES:
-            raise PropertyValueError(f"The type of column '{key}' must be one of {', '.join(COLUMN_TYPES)}")
+            raise TableSettingsError(f"The type of column '{key}' must be one of {', '.join(COLUMN_TYPES)}")
         required = column.get("required", False)
         if not isinstance(required, bool):
-            raise PropertyValueError(f"required of column '{key}' must be true or false")
+            raise TableSettingsError(f"required of column '{key}' must be true or false")
         entry = {"key": key, "name": name, "type": column_type, "required": required}
 
         if column_type == "OPTION":
             options = column.get("options")
             if not isinstance(options, list) or not options:
-                raise PropertyValueError(f"Option column '{key}' needs a list of options")
+                raise TableSettingsError(f"Option column '{key}' needs a list of options")
             if len(options) > MAX_OPTIONS:
-                raise PropertyValueError(f"Option column '{key}' has at most {MAX_OPTIONS} options")
+                raise TableSettingsError(f"Option column '{key}' has at most {MAX_OPTIONS} options")
             names = [_text(option, f"An option of column '{key}'", MAX_NAME) for option in options]
             if len(set(names)) != len(names):
-                raise PropertyValueError(f"Option column '{key}' lists an option twice")
+                raise TableSettingsError(f"Option column '{key}' lists an option twice")
             entry["options"] = names
         elif "options" in column:
-            raise PropertyValueError(f"Only an OPTION column has options, not '{key}'")
+            raise TableSettingsError(f"Only an OPTION column has options, not '{key}'")
 
         if "formula" in column:
             entry["formula"] = column["formula"]
@@ -106,18 +117,18 @@ def validate_table_settings(settings):
         if formula is None:
             continue
         if column["type"] != "DECIMAL":
-            raise PropertyValueError(f"Only a DECIMAL column can have a formula, not '{column['key']}'")
+            raise TableSettingsError(f"Only a DECIMAL column can have a formula, not '{column['key']}'")
         if column["required"]:
-            raise PropertyValueError(f"Column '{column['key']}' is computed and cannot be required")
+            raise TableSettingsError(f"Column '{column['key']}' is computed and cannot be required")
         factors = formula.get("multiply") if isinstance(formula, dict) and set(formula) == {"multiply"} else None
         if not isinstance(factors, list) or len(factors) < 2:
-            raise PropertyValueError(
+            raise TableSettingsError(
                 f"The formula of column '{column['key']}' must be {{\"multiply\": [column key, column key, ...]}}"
             )
         for factor in factors:
             source = by_key.get(factor) if isinstance(factor, str) else None
             if source is None or source["type"] != "DECIMAL" or "formula" in source:
-                raise PropertyValueError(
+                raise TableSettingsError(
                     f"The formula of column '{column['key']}' multiplies DECIMAL columns people fill in; "
                     f"'{factor}' is not one"
                 )

@@ -9,7 +9,6 @@ from rest_framework import serializers
 from .base import BaseSerializer
 from plane.db.models import IssueProperty, IssuePropertyOption, IssueType, PropertyTypeChoices
 from plane.utils.derived_properties import validate_derivation
-from plane.utils.issue_property import PropertyValueError
 from plane.utils.property_table import validate_table_settings
 
 # fields whose change needs the derivation settings checked again
@@ -63,10 +62,8 @@ class IssuePropertySerializer(BaseSerializer):
             if data.get("is_multi"):
                 raise serializers.ValidationError({"is_multi": "A table property holds rows, not several values"})
             if self.instance is None or "settings" in data:
-                try:
-                    data["settings"] = validate_table_settings(data.get("settings", {}))
-                except PropertyValueError as error:
-                    raise serializers.ValidationError({"settings": str(error)})
+                # rejects bad columns with a ValidationError on settings
+                data["settings"] = validate_table_settings(data.get("settings", {}))
 
         issue_type = data.get("issue_type")
         project_id = self.context.get("project_id")
