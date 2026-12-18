@@ -14,7 +14,11 @@ from .project import ProjectBaseModel
 class PropertyTypeChoices(models.TextChoices):
     """Property types, named as Plane Cloud names them so the Plane SDK can
     read them. A multi-select is OPTION with `is_multi`, and a user reference
-    is RELATION with `relation_type`."""
+    is RELATION with `relation_type`.
+
+    TABLE has no Plane Cloud counterpart: rows of typed columns, such as the
+    line items of an invoice. Its columns are in `settings["columns"]` and its
+    rows in one value row (`value_json`)."""
 
     TEXT = "TEXT", "Text"
     DECIMAL = "DECIMAL", "Decimal"
@@ -22,6 +26,7 @@ class PropertyTypeChoices(models.TextChoices):
     DATETIME = "DATETIME", "Datetime"
     BOOLEAN = "BOOLEAN", "Boolean"
     RELATION = "RELATION", "Relation"
+    TABLE = "TABLE", "Table"
 
 
 class PropertyRelationTypeChoices(models.TextChoices):
@@ -121,6 +126,11 @@ class IssueProperty(ProjectBaseModel):
     def is_computed(self):
         """Whether the values come only from the hierarchy, so nobody can set them."""
         return self.derivation in (PropertyDerivationChoices.LOOKUP, PropertyDerivationChoices.ROLLUP)
+
+    @property
+    def is_table(self):
+        """Whether this property holds rows of typed columns."""
+        return self.property_type == PropertyTypeChoices.TABLE
 
     @property
     def is_issue_relation(self):
@@ -232,6 +242,8 @@ class IssuePropertyValue(ProjectBaseModel):
         blank=True,
         related_name="+",
     )
+    # The rows of a TABLE property: a list of `{column key: value}` objects.
+    value_json = models.JSONField(null=True, blank=True)
     # Computed from the hierarchy (see IssueProperty.derivation) rather than set by someone.
     is_derived = models.BooleanField(default=False)
     external_source = models.CharField(max_length=255, null=True, blank=True)

@@ -7,7 +7,15 @@
 /**
  * Supported types of a work item custom property.
  */
-export const ISSUE_CUSTOM_PROPERTY_TYPES = ["TEXT", "DECIMAL", "OPTION", "DATETIME", "BOOLEAN", "RELATION"] as const;
+export const ISSUE_CUSTOM_PROPERTY_TYPES = [
+  "TEXT",
+  "DECIMAL",
+  "OPTION",
+  "DATETIME",
+  "BOOLEAN",
+  "RELATION",
+  "TABLE",
+] as const;
 
 export type TIssueCustomPropertyType = (typeof ISSUE_CUSTOM_PROPERTY_TYPES)[number];
 
@@ -102,11 +110,38 @@ export type TIssueCustomProperty = {
 };
 
 /**
+ * The types a column of a TABLE property can have.
+ */
+export const ISSUE_CUSTOM_PROPERTY_TABLE_COLUMN_TYPES = ["TEXT", "DECIMAL", "DATETIME", "BOOLEAN", "OPTION"] as const;
+
+export type TIssueCustomPropertyTableColumnType = (typeof ISSUE_CUSTOM_PROPERTY_TABLE_COLUMN_TYPES)[number];
+
+/**
+ * A column of a TABLE property, from `settings.columns`. A column with a
+ * `formula` is computed by the server (the product of the listed columns).
+ */
+export type TIssueCustomPropertyTableColumn = {
+  key: string;
+  name: string;
+  type: TIssueCustomPropertyTableColumnType;
+  required: boolean;
+  options?: string[];
+  formula?: { multiply: string[] };
+};
+
+/**
+ * One row of a TABLE property: column key to value. Decimals are strings so
+ * amounts stay exact, dates ISO strings, options their names.
+ */
+export type TIssueCustomPropertyTableRow = Record<string, string | boolean>;
+
+/**
  * The value of a single custom property on a work item. A multi-select
  * holds a list of option ids, OPTION / RELATION hold an id, DECIMAL a
- * number, BOOLEAN a boolean, DATETIME an ISO string and TEXT a string.
+ * number, BOOLEAN a boolean, DATETIME an ISO string, TEXT a string and
+ * TABLE a list of rows.
  */
-export type TIssueCustomPropertyValue = string | number | boolean | string[] | null;
+export type TIssueCustomPropertyValue = string | number | boolean | string[] | TIssueCustomPropertyTableRow[] | null;
 
 /**
  * Map of property id to value for one work item.

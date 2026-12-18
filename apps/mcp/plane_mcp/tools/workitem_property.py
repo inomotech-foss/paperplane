@@ -18,6 +18,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
+import requests
 from fastmcp import FastMCP
 from plane.errors.errors import HttpError
 from plane.models.work_item_properties import (
@@ -39,7 +40,8 @@ from plane.models.work_item_properties import (
 from plane.models.work_item_types import WorkspaceWorkItemTypePropertyLink
 from pydantic import ValidationError
 
-from plane_mcp.client import get_plane_client_context
+from plane_mcp.attachments import HTTP_TIMEOUT
+from plane_mcp.client import get_plane_client_context, v1_request
 from plane_mcp.toolkit import (
     Action,
     build_annotations,
@@ -58,7 +60,19 @@ from plane_mcp.toolkit import (
 NAME = "workitem_property"
 TITLE = "Work item properties"
 
-PROPERTY_TYPES = tuple(e.value for e in PropertyType)
+# This fork adds the TABLE property type (rows of typed columns, such as the line items of an
+# invoice), which plane-sdk does not know. The SDK models read the type as text and a value as
+# any JSON, so a project with a table property still lists; tables are written over v1 directly.
+TABLE = "TABLE"
+WorkItemProperty.model_fields["property_type"].annotation = PropertyType | str
+WorkItemProperty.model_rebuild(force=True)
+WorkItemPropertyValueDetail.model_fields["value"].annotation = Any
+WorkItemPropertyValueDetail.model_rebuild(force=True)
+# The fork's API requires `name` on create (it keys the property), which the SDK model drops.
+CreateWorkItemProperty.model_config["extra"] = "allow"
+CreateWorkItemProperty.model_rebuild(force=True)
+
+PROPERTY_TYPES = (*(e.value for e in PropertyType), TABLE)
 RELATION_TYPES = tuple(e.value for e in RelationType)
 TEXT_FORMATS = get_args(TextAttributeSettings.model_fields["display_format"].annotation)
 DATE_FORMATS = get_args(DateAttributeSettings.model_fields["display_format"].annotation)
@@ -86,6 +100,7 @@ ACTIONS = (
             "default_value",
             "options",
             "display_format",
+            "columns",
             "external_source",
             "external_id",
         ),
@@ -105,6 +120,7 @@ ACTIONS = (
             "is_active",
             "default_value",
             "display_format",
+            "columns",
             "external_source",
             "external_id",
         ),
@@ -128,9 +144,9 @@ ACTIONS = (
     Action(
         "set_value",
         ("project_id", "workitem_id", "property_id"),
-        ("value", "description_html", "external_source", "external_id"),
-        note="upsert; pass value, or description_html for a rich text property; for a "
-        "multi-value property this replaces every existing value",
+        ("value", "description_html", "rows", "external_source", "external_id"),
+        note="upsert; pass value, or description_html for a rich text property, or rows for a "
+        "TABLE property; for a multi-value property this replaces every existing value",
     ),
     Action("delete_value", ("project_id", "workitem_id", "property_id"), destructive=True),
 )
@@ -157,7 +173,13 @@ FOOTER = (
     "whereas 7 is the number. "
     "A rich text property is a RELATION with relation_type RICH_TEXT. Write it with "
     "description_html (HTML, e.g. '<p>Notes</p>') instead of value; get_value returns the "
-    "content in value_detail.description_html, and its value is only that content's storage id."
+    "content in value_detail.description_html, and its value is only that content's storage id. "
+    "A TABLE property holds rows of typed columns, such as the line items of an invoice. Create it "
+    "with project_id and columns, a JSON array of "
+    '{"key", "name", "type" (TEXT, DECIMAL, DATETIME, BOOLEAN or OPTION), "required", "options" '
+    '(OPTION only), "formula" ({"multiply": [column keys]}, DECIMAL only, computed by the server)}; '
+    "update replaces the columns the same way. Write its value with rows, a JSON array of "
+    "{column key: value} objects (decimals as strings keep amounts exact); get_value returns the rows."
 )
 
 LEGACY = {
@@ -289,6 +311,31 @@ def _workspace_props_for_type(client, workspace_slug: str, type_id: str) -> list
         raise
 
 
+def _json_array(raw: str, what: str) -> list[Any]:
+    """A JSON array argument, or ValueError naming it."""
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{what} is not valid JSON ({exc.msg})") from exc
+    if not isinstance(parsed, list) or not all(isinstance(item, dict) for item in parsed):
+        raise ValueError(f"{what} must be a JSON array of objects")
+    return parsed
+
+
+def _v1(client: Any, method: str, path: str, body: dict[str, Any]) -> Any:
+    """Send `body` to a v1 endpoint the SDK cannot express; a refusal comes back as an error text."""
+    url, headers = v1_request(client, path)
+    response = requests.request(method, url, headers=headers, json=body, timeout=HTTP_TIMEOUT)
+    if response.status_code >= 400:
+        return f"Error: Plane answered {response.status_code}: {response.text[:1000]}"
+    return response.json() if response.content else None
+
+
+def _table_property(client: Any, method: str, path: str, body: dict[str, Any]) -> WorkItemProperty | str:
+    result = _v1(client, method, path, body)
+    return result if isinstance(result, str) else WorkItemProperty.model_validate(result)
+
+
 def register(mcp: FastMCP) -> None:
     @mcp.tool(
         name=NAME,
@@ -328,6 +375,8 @@ def register(mcp: FastMCP) -> None:
         default_value: str = "",
         options: str = "",
         display_format: str = "",
+        columns: str = "",
+        rows: str = "",
         value: str | bool | int | float | list[str] = "",
         description_html: str = "",
         is_required: bool | None = None,
@@ -374,6 +423,22 @@ def register(mcp: FastMCP) -> None:
             }
             if action == "get_value":
                 return values.retrieve(**target)
+            if action == "set_value" and rows:
+                if value != "" or description_html:
+                    return "Error: pass rows for a TABLE property, not value or description_html."
+                try:
+                    table_rows = _json_array(rows, "rows")
+                except ValueError as exc:
+                    return f"Error: {exc}."
+                result = _v1(
+                    client,
+                    "PUT",
+                    f"workspaces/{workspace_slug}/projects/{project_id}/work-items/{workitem_id}/property-values/",
+                    {property_id: table_rows},
+                )
+                if isinstance(result, str):
+                    return result
+                return {"property_id": property_id, "rows": (result or {}).get("values", {}).get(property_id)}
             if action == "set_value":
                 # Compared against "" rather than tested for falsiness: `False`
                 # and `0` are values a BOOLEAN or DECIMAL property can hold.
@@ -436,11 +501,39 @@ def register(mcp: FastMCP) -> None:
         if action == "create":
             if error := needs(action, display_name=display_name, property_type=property_type):
                 return error
+            if property_type == TABLE:
+                if error := needs(action, project_id=project_id, columns=columns):
+                    return error
+                try:
+                    table_columns = _json_array(columns, "columns")
+                except ValueError as exc:
+                    return f"Error: {exc}."
+                body: dict[str, Any] = {
+                    "name": display_name,
+                    "display_name": display_name,
+                    "property_type": TABLE,
+                    "settings": {"columns": table_columns},
+                    "issue_type": workitem_type_id or None,
+                }
+                for key, field_value in (
+                    ("is_required", is_required),
+                    ("is_active", is_active),
+                    ("external_source", opt(external_source)),
+                    ("external_id", opt(external_id)),
+                ):
+                    if field_value is not None:
+                        body[key] = field_value
+                return _table_property(
+                    client, "POST", f"workspaces/{workspace_slug}/projects/{project_id}/work-item-properties/", body
+                )
+            if columns:
+                return "Error: columns only applies to a TABLE property."
             try:
                 parsed_options = _options(options)
             except ValueError as exc:
                 return f"Error: {exc}."
             data = CreateWorkItemProperty(
+                name=display_name,
                 display_name=display_name,
                 property_type=PropertyType(property_type),
                 relation_type=RelationType(relation_type) if relation_type else None,
@@ -471,6 +564,23 @@ def register(mcp: FastMCP) -> None:
 
             if action == "retrieve":
                 return scope.call("retrieve")(workspace_slug=workspace_slug, **target)
+
+            if action == "update" and columns:
+                if error := needs(action, project_id=project_id):
+                    return error
+                try:
+                    table_columns = _json_array(columns, "columns")
+                except ValueError as exc:
+                    return f"Error: {exc}."
+                body = {"settings": {"columns": table_columns}}
+                if display_name:
+                    body["display_name"] = display_name
+                return _table_property(
+                    client,
+                    "PATCH",
+                    f"workspaces/{workspace_slug}/projects/{project_id}/work-item-properties/{workitem_property_id}/",
+                    body,
+                )
 
             if action == "update":
                 data = UpdateWorkItemProperty(

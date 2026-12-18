@@ -471,7 +471,8 @@
       "decimal": "Số",
       "datetime": "Ngày",
       "relation": "Thành viên",
-      "work_item": "Mục công việc"
+      "work_item": "Mục công việc",
+      "table": "Table"
     },
     "display": {
       "label": "Custom fields"
@@ -539,6 +540,25 @@
         "count_true": "Số đã chọn",
         "percent_true": "% đã chọn"
       }
+    },
+    "table": {
+      "rows": "{count} rows",
+      "empty": "No rows",
+      "edit": "Edit rows",
+      "add_row": "Add row",
+      "delete_row": "Delete row",
+      "total": "Total",
+      "columns": "Columns",
+      "add_column": "Add column",
+      "column_name": "Column name",
+      "required": "Required",
+      "options_placeholder": "Options, separated by commas",
+      "computed": "Computed",
+      "entered": "Entered",
+      "times": "×",
+      "remove_column": "Remove column",
+      "computed_readonly": "Computed from the other columns",
+      "needs_columns": "Add at least one column, each with a name"
     }
   },
   "work_item_query": {

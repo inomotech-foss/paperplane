@@ -22353,7 +22353,7 @@ components:
         name:
           type: string
         property_type:
-          $ref: '#/components/schemas/PropertyTypeEnum'
+          $ref: '#/components/schemas/DashboardPropertyPropertyTypeEnum'
         is_multi:
           type: boolean
         project_id:
@@ -22373,6 +22373,22 @@ components:
       - project_id
       - project_name
       - issue_type_id
+    DashboardPropertyPropertyTypeEnum:
+      enum:
+      - TEXT
+      - DECIMAL
+      - OPTION
+      - DATETIME
+      - BOOLEAN
+      - RELATION
+      type: string
+      description: |-
+        * `TEXT` - Text
+        * `DECIMAL` - Decimal
+        * `OPTION` - Option
+        * `DATETIME` - Datetime
+        * `BOOLEAN` - Boolean
+        * `RELATION` - Relation
     DashboardRequest:
       type: object
       properties:
@@ -26517,7 +26533,7 @@ components:
           type: string
           maxLength: 255
         property_type:
-          $ref: '#/components/schemas/PropertyTypeEnum'
+          $ref: '#/components/schemas/PropertyType7edEnum'
         is_multi:
           type: boolean
         relation_type:
@@ -26611,7 +26627,7 @@ components:
           minLength: 1
           maxLength: 255
         property_type:
-          $ref: '#/components/schemas/PropertyTypeEnum'
+          $ref: '#/components/schemas/PropertyType7edEnum'
         is_multi:
           type: boolean
         relation_type:
@@ -32661,7 +32677,7 @@ components:
           minLength: 1
           maxLength: 255
         property_type:
-          $ref: '#/components/schemas/PropertyTypeEnum'
+          $ref: '#/components/schemas/PropertyType7edEnum'
         is_multi:
           type: boolean
         relation_type:
@@ -35023,7 +35039,7 @@ components:
       - backlog_work_items
       - un_started_work_items
       - started_work_items
-    PropertyTypeEnum:
+    PropertyType7edEnum:
       enum:
       - TEXT
       - DECIMAL
@@ -35031,6 +35047,7 @@ components:
       - DATETIME
       - BOOLEAN
       - RELATION
+      - TABLE
       type: string
       description: |-
         * `TEXT` - Text
@@ -35039,6 +35056,7 @@ components:
         * `DATETIME` - Datetime
         * `BOOLEAN` - Boolean
         * `RELATION` - Relation
+        * `TABLE` - Table
     PropertyValues:
       type: object
       properties:

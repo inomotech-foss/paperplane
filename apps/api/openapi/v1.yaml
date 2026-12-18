@@ -23176,6 +23176,7 @@ components:
       - DATETIME
       - BOOLEAN
       - RELATION
+      - TABLE
       type: string
       description: |-
         * `TEXT` - Text
@@ -23184,6 +23185,7 @@ components:
         * `DATETIME` - Datetime
         * `BOOLEAN` - Boolean
         * `RELATION` - Relation
+        * `TABLE` - Table
     RemoveTypeEnum:
       enum:
       - unlink

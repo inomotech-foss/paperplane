@@ -6673,7 +6673,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-            property_type: components["schemas"]["PropertyTypeEnum"];
+            property_type: components["schemas"]["DashboardPropertyPropertyTypeEnum"];
             is_multi: boolean;
             /** Format: uuid */
             project_id: string;
@@ -6681,6 +6681,16 @@ export interface components {
             /** Format: uuid */
             issue_type_id: string | null;
         };
+        /**
+         * @description * `TEXT` - Text
+         *     * `DECIMAL` - Decimal
+         *     * `OPTION` - Option
+         *     * `DATETIME` - Datetime
+         *     * `BOOLEAN` - Boolean
+         *     * `RELATION` - Relation
+         * @enum {string}
+         */
+        DashboardPropertyPropertyTypeEnum: "TEXT" | "DECIMAL" | "OPTION" | "DATETIME" | "BOOLEAN" | "RELATION";
         DashboardRequest: {
             name: string;
             description?: string;
@@ -8374,7 +8384,7 @@ export interface components {
             readonly deleted_at: string | null;
             name: string;
             display_name: string;
-            property_type: components["schemas"]["PropertyTypeEnum"];
+            property_type: components["schemas"]["PropertyType7edEnum"];
             is_multi: boolean;
             relation_type: (components["schemas"]["IssuePropertyRelationTypeEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             is_active: boolean;
@@ -8408,7 +8418,7 @@ export interface components {
             options?: components["schemas"]["IssuePropertyOptionRequest"][];
             name: string;
             display_name?: string;
-            property_type?: components["schemas"]["PropertyTypeEnum"];
+            property_type?: components["schemas"]["PropertyType7edEnum"];
             is_multi?: boolean;
             relation_type?: (components["schemas"]["IssuePropertyRelationTypeEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             is_active?: boolean;
@@ -10966,7 +10976,7 @@ export interface components {
         PatchedIssuePropertyRequest: {
             name?: string;
             display_name?: string;
-            property_type?: components["schemas"]["PropertyTypeEnum"];
+            property_type?: components["schemas"]["PropertyType7edEnum"];
             is_multi?: boolean;
             relation_type?: (components["schemas"]["IssuePropertyRelationTypeEnum"] | components["schemas"]["BlankEnum"] | components["schemas"]["NullEnum"]) | null;
             is_active?: boolean;
@@ -11960,9 +11970,10 @@ export interface components {
          *     * `DATETIME` - Datetime
          *     * `BOOLEAN` - Boolean
          *     * `RELATION` - Relation
+         *     * `TABLE` - Table
          * @enum {string}
          */
-        PropertyTypeEnum: "TEXT" | "DECIMAL" | "OPTION" | "DATETIME" | "BOOLEAN" | "RELATION";
+        PropertyType7edEnum: "TEXT" | "DECIMAL" | "OPTION" | "DATETIME" | "BOOLEAN" | "RELATION" | "TABLE";
         PropertyValues: {
             /** @description Value or values by property id */
             values: {
@@ -29034,6 +29045,7 @@ export const cycleStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<componen
 export const dashboardChartTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DashboardChartTypeEnum"]> = ["number", "bar", "line", "area", "pie", "donut", "table"];
 export const dashboardDateBucketEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DashboardDateBucketEnum"]> = ["day", "week", "month", "quarter", "year"];
 export const dashboardMetricFunctionEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DashboardMetricFunctionEnum"]> = ["count", "sum", "avg", "min", "max"];
+export const dashboardPropertyPropertyTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DashboardPropertyPropertyTypeEnum"]> = ["TEXT", "DECIMAL", "OPTION", "DATETIME", "BOOLEAN", "RELATION"];
 export const derivationEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DerivationEnum"]> = ["NONE", "INHERIT", "LOOKUP", "ROLLUP"];
 export const directionEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DirectionEnum"]> = ["INBOUND", "OUTBOUND"];
 export const emailCheckStatusEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EmailCheckStatusEnum"]> = ["MAGIC_CODE", "CREDENTIAL"];
@@ -29063,7 +29075,7 @@ export const pageOwnerKindEnumValues: ReadonlyArray<FlattenedDeepRequired<compon
 export const pqlDialectEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PqlDialectEnum"]> = ["jql", "plane"];
 export const priorityEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PriorityEnum"]> = ["urgent", "high", "medium", "low", "none"];
 export const projectStateGroupEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProjectStateGroupEnum"]> = ["backlog", "unstarted", "started", "completed", "cancelled"];
-export const propertyTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PropertyTypeEnum"]> = ["TEXT", "DECIMAL", "OPTION", "DATETIME", "BOOLEAN", "RELATION"];
+export const propertyType7edEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PropertyType7edEnum"]> = ["TEXT", "DECIMAL", "OPTION", "DATETIME", "BOOLEAN", "RELATION", "TABLE"];
 export const removeTypeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RemoveTypeEnum"]> = ["unlink", "delete"];
 export const roleEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RoleEnum"]> = [20, 15, 5];
 export const scopeEnumValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScopeEnum"]> = ["project", "workspace"];

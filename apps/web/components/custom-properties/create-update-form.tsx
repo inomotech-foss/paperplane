@@ -14,12 +14,18 @@ import { Input, InputGroup } from "@makeplane/propel/components/input";
 import { Logo } from "@plane/blocks/emoji-icon-picker";
 import { Select } from "@plane/blocks/select";
 import { setToast } from "@plane/blocks/toast";
-import type { TIssueCustomProperty, TIssueCustomPropertyType, TLogoProps } from "@plane/types";
+import type {
+  TIssueCustomProperty,
+  TIssueCustomPropertyTableColumn,
+  TIssueCustomPropertyType,
+  TLogoProps,
+} from "@plane/types";
 import { isOneOf, ISSUE_CUSTOM_PROPERTY_TYPES, readField } from "@plane/types";
 // local imports
 import { CustomPropertyIcon } from "@/components/issues/issue-detail/custom-properties/property-icon";
 import { useIssueTypes } from "@/hooks/store/use-issue-types";
 import { DerivationSettings } from "./derivation-settings";
+import { TableColumnsEditor, useTableColumnsDraft } from "./table-columns";
 import { useDerivationDraft } from "./use-derivation-draft";
 import { getApiErrorBody, getApiErrorMessage } from "@/helpers/error.helper";
 import type { TPropertyCreateBody, TPropertyUpdateBody } from "@/services/issue";
@@ -50,6 +56,14 @@ const getSaveErrorMessage = (error: unknown): string | undefined => {
   return (typeof derivationError === "string" ? derivationError : undefined) ?? getApiErrorMessage(error);
 };
 
+/** Where the values come from: a table brings its columns, any other type its derivation. */
+const getValueSource = (
+  isTable: boolean,
+  columns: TIssueCustomPropertyTableColumn[] | undefined,
+  draft: Pick<ReturnType<typeof useDerivationDraft>, "derivation" | "derivationConfig">
+): TPropertyUpdateBody =>
+  isTable ? { settings: { columns } } : { derivation: draft.derivation, derivation_config: draft.derivationConfig };
+
 export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCustomPropertyForm(
   props: TCreateUpdateCustomPropertyFormProps
 ) {
@@ -65,6 +79,7 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
   const [propertyType, setPropertyType] = useState<TIssueCustomPropertyType>(propertyToUpdate?.property_type ?? "TEXT");
   const [issueType, setIssueType] = useState<string | null>(propertyToUpdate?.issue_type ?? null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const table = useTableColumnsDraft(propertyToUpdate);
   // derived values
   const issueTypes = getActiveProjectIssueTypes(projectId?.toString()) ?? [];
   const selectedIssueType = getIssueTypeById(issueType);
@@ -78,18 +93,20 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
   const isUpdating = !!propertyToUpdate;
 
   const resolved = draft.resolveType(propertyType);
+  const isTable = resolved.type === "TABLE";
+  const isComplete = isTable ? table.apiColumns !== undefined : draft.isComplete;
 
   const handleSubmit = async () => {
     const trimmedName = displayName.trim();
-    if (!trimmedName || !draft.isComplete) return;
+    if (!trimmedName || !isComplete) return;
     setIsSubmitting(true);
     try {
+      const source = getValueSource(isTable, table.apiColumns, draft);
       if (isUpdating)
         await operationsCallbacks.updateProperty(propertyToUpdate.id, {
           display_name: trimmedName,
           issue_type: issueType,
-          derivation: draft.derivation,
-          derivation_config: draft.derivationConfig,
+          ...source,
         });
       else
         await operationsCallbacks.createProperty({
@@ -99,8 +116,7 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
           relation_type: resolved.relationType,
           is_multi: resolved.isMulti,
           issue_type: issueType,
-          derivation: draft.derivation,
-          derivation_config: draft.derivationConfig,
+          ...source,
         });
       onClose();
     } catch (error) {
@@ -202,21 +218,29 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
           size="xs"
           stretch="auto"
           loading={isSubmitting}
-          disabled={!displayName.trim() || !draft.isComplete}
+          disabled={!displayName.trim() || !isComplete}
           label={isUpdating ? t("common.update") : t("common.create")}
         />
       </div>
 
-      <DerivationSettings
-        derivation={draft.derivation}
-        onDerivationChange={draft.setDerivation}
-        lookup={draft.lookup}
-        onLookupChange={draft.setLookup}
-        rollup={draft.rollup}
-        onRollupChange={draft.setRollup}
-        rollupFunctions={draft.rollupFunctions}
-        sourceProperties={draft.sourceProperties}
-      />
+      {isTable ? (
+        <TableColumnsEditor
+          columns={table.columns}
+          onChange={table.setColumns}
+          incomplete={table.apiColumns === undefined}
+        />
+      ) : (
+        <DerivationSettings
+          derivation={draft.derivation}
+          onDerivationChange={draft.setDerivation}
+          lookup={draft.lookup}
+          onLookupChange={draft.setLookup}
+          rollup={draft.rollup}
+          onRollupChange={draft.setRollup}
+          rollupFunctions={draft.rollupFunctions}
+          sourceProperties={draft.sourceProperties}
+        />
+      )}
     </form>
   );
 });

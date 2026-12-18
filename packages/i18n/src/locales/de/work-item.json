@@ -471,7 +471,8 @@
       "decimal": "Zahl",
       "datetime": "Datum",
       "relation": "Mitglied",
-      "work_item": "Arbeitselement"
+      "work_item": "Arbeitselement",
+      "table": "Tabelle"
     },
     "display": {
       "label": "Custom fields"
@@ -539,6 +540,25 @@
         "count_true": "Anzahl markiert",
         "percent_true": "% markiert"
       }
+    },
+    "table": {
+      "rows": "{count} Zeilen",
+      "empty": "Keine Zeilen",
+      "edit": "Zeilen bearbeiten",
+      "add_row": "Zeile hinzufügen",
+      "delete_row": "Zeile löschen",
+      "total": "Summe",
+      "columns": "Spalten",
+      "add_column": "Spalte hinzufügen",
+      "column_name": "Spaltenname",
+      "required": "Pflicht",
+      "options_placeholder": "Optionen, durch Kommas getrennt",
+      "computed": "Berechnet",
+      "entered": "Eingegeben",
+      "times": "×",
+      "remove_column": "Spalte entfernen",
+      "computed_readonly": "Aus den anderen Spalten berechnet",
+      "needs_columns": "Mindestens eine Spalte mit Namen hinzufügen"
     }
   },
   "work_item_query": {

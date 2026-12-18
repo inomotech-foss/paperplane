@@ -240,6 +240,8 @@ class DashboardOptionsEndpoint(BaseAPIView):
                 project__project_projectmember__member=request.user,
                 project__project_projectmember__is_active=True,
             )
+            # a table holds rows, so it cannot group or measure a chart
+            .exclude(property_type=PropertyTypeChoices.TABLE)
             .select_related("project")
             .distinct()
             .order_by("project__name", "sort_order")
