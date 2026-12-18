@@ -102,6 +102,14 @@ data:
   {{- $managed = append $managed .key }}
   {{- end }}
   {{- end }}
+  {{- with .Values.provision.serviceUsers }}
+  {{- range . }}
+  {{- if not .name }}{{ fail "provision.serviceUsers: every entry needs a name" }}{{ end }}
+  {{- if not .tokenFile }}{{ fail (printf "provision.serviceUsers: %s needs a tokenFile" .name) }}{{ end }}
+  {{- if hasKey . "token" }}{{ fail (printf "provision.serviceUsers: %s takes its token from tokenFile, not inline" .name) }}{{ end }}
+  {{- end }}
+  PROVISION_SERVICE_USERS: {{ toJson . | quote }}
+  {{- end }}
   PROVISION_MANAGED_KEYS: {{ join "," $managed | quote }}
 {{- $secrets := dict }}
 {{- if and $oidc.enabled $oidc.clientSecret (not (get $files "OIDC_CLIENT_SECRET")) }}
