@@ -166,3 +166,11 @@ def test_rows_and_value_are_not_mixed(registered, spy, http):
 
     assert isinstance(result, str) and result.startswith("Error:")
     assert not http.sent
+
+
+def test_create_sends_the_name_the_api_requires(registered, spy):
+    """The API keys a property by `name`; the SDK model dropped it, so every create was refused."""
+    _call(registered, action="create", project_id="proj-1", display_name="Quantity", property_type="DECIMAL")
+
+    data = spy.recorder.only().kwargs["data"]
+    assert data.model_dump(exclude_none=True)["name"] == "Quantity"

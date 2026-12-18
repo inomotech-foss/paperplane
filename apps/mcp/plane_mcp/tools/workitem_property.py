@@ -68,6 +68,9 @@ WorkItemProperty.model_fields["property_type"].annotation = PropertyType | str
 WorkItemProperty.model_rebuild(force=True)
 WorkItemPropertyValueDetail.model_fields["value"].annotation = Any
 WorkItemPropertyValueDetail.model_rebuild(force=True)
+# The fork's API requires `name` on create (it keys the property), which the SDK model drops.
+CreateWorkItemProperty.model_config["extra"] = "allow"
+CreateWorkItemProperty.model_rebuild(force=True)
 
 PROPERTY_TYPES = (*(e.value for e in PropertyType), TABLE)
 RELATION_TYPES = tuple(e.value for e in RelationType)
@@ -530,6 +533,7 @@ def register(mcp: FastMCP) -> None:
             except ValueError as exc:
                 return f"Error: {exc}."
             data = CreateWorkItemProperty(
+                name=display_name,
                 display_name=display_name,
                 property_type=PropertyType(property_type),
                 relation_type=RelationType(relation_type) if relation_type else None,
