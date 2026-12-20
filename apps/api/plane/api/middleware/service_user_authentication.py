@@ -141,7 +141,7 @@ class ServiceUserTokenAuthentication(authentication.BaseAuthentication):
                 options={"require": ["exp", "iat", "iss", "aud"]},
             )
         except jwt.InvalidTokenError as exc:
-            raise AuthenticationFailed(f"The token is not valid: {exc}") from exc
+            raise AuthenticationFailed("The token is not valid") from exc
 
         if "scp" in claims:
             raise AuthenticationFailed("Only app tokens can sign in as a service user")
