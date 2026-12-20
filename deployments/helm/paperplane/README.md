@@ -754,16 +754,62 @@ delete the workspace with it.
 `provision.serviceUsers` declares bot accounts that other systems use through
 the API. At every API start each one is created or brought back in line: a bot
 user with no usable password, a member of the workspace and of the listed
-projects, holding exactly the API token in its `tokenFile`. The token is read
-from a mounted file, so it can come from the same secret the other system
-reads, and nobody copies it by hand. Changing the file rotates it on the next
-start. Tokens the account was given by other means are left alone, and an
-account an entry no longer lists is kept.
+projects. An account an entry no longer lists is kept. A project listed before
+it exists is skipped with a warning and joined on a later start. An email that
+belongs to a person's account is refused, so an entry can never take over a
+human login.
+
+The other system reaches its account in one of two ways.
+
+#### With an identity provider token (`clientId`)
+
+The other system asks the identity provider for an access token for this API
+and sends it as `Authorization: Bearer <token>`. The token's client id (the
+`azp` claim, or `appid` in Entra v1 tokens) picks the account. Nothing secret
+is stored in Paperplane or in the deployment, and nothing has to be rotated.
+Only app tokens are accepted: a token issued on behalf of a person carries
+`scp` and is refused.
 
 ```yaml
 provision:
   workspace:
     slug: inomo
+  serviceUsers:
+    - name: marmot
+      projects: [ISFUN]
+      clientId: 11111111-1111-1111-1111-111111111111   # the other system's app
+  serviceUserTokens:
+    issuer: https://login.microsoftonline.com/<tenant-id>/v2.0
+    audience: 22222222-2222-2222-2222-222222222222    # this API's app
+    role: ServiceUser
+```
+
+In Microsoft Entra, once, on this API's app registration:
+
+1. Under **Expose an API**, set the Application ID URI (for example
+   `api://<client-id>`).
+2. Under **App roles**, add a role with the value `ServiceUser` that
+   applications can be assigned.
+3. In the **Manifest**, set `accessTokenAcceptedVersion` (or
+   `requestedAccessTokenVersion`) to `2`, so tokens carry the v2 issuer above
+   and the client id as `aud`.
+4. Under **API permissions** of the other system's app registration, add this
+   API's `ServiceUser` application permission and grant admin consent.
+
+The other system then uses the client credentials flow with the scope
+`api://<client-id>/.default`. With a workload identity federated credential
+(as on Kubernetes) it holds no secret either.
+
+#### With a mounted API token (`tokenFile`)
+
+The account holds exactly the API token in its `tokenFile`. The token is read
+from a mounted file, so it can come from the same secret the other system
+reads, and nobody copies it by hand. Changing the file rotates it on the next
+start. Tokens the account was given by other means are left alone. Switching an
+entry to `clientId` deactivates the token it was given this way.
+
+```yaml
+provision:
   serviceUsers:
     - name: marmot
       projects: [ISFUN]
@@ -781,10 +827,6 @@ api:
       mountPath: /mnt/secrets-store
       readOnly: true
 ```
-
-A project listed before it exists is skipped with a warning and joined on a
-later start. An email that belongs to a person's account is refused, so an
-entry can never take over a human login.
 
 ### Outgoing email through Microsoft 365
 

@@ -102,13 +102,35 @@ data:
   {{- $managed = append $managed .key }}
   {{- end }}
   {{- end }}
+  {{- $tokens := .Values.provision.serviceUserTokens | default dict }}
+  {{- $tokenFiles := $tokens.files | default dict }}
+  {{- $usesClientId := false }}
   {{- with .Values.provision.serviceUsers }}
   {{- range . }}
   {{- if not .name }}{{ fail "provision.serviceUsers: every entry needs a name" }}{{ end }}
-  {{- if not .tokenFile }}{{ fail (printf "provision.serviceUsers: %s needs a tokenFile" .name) }}{{ end }}
+  {{- if not (or .clientId .tokenFile) }}{{ fail (printf "provision.serviceUsers: %s needs a clientId or a tokenFile" .name) }}{{ end }}
   {{- if hasKey . "token" }}{{ fail (printf "provision.serviceUsers: %s takes its token from tokenFile, not inline" .name) }}{{ end }}
+  {{- if .clientId }}{{ $usesClientId = true }}{{ end }}
   {{- end }}
   PROVISION_SERVICE_USERS: {{ toJson . | quote }}
+  {{- end }}
+  {{- if $usesClientId }}
+  {{- $issuer := $tokens.issuer | default $oidc.issuer }}
+  {{- if not (or $issuer (get $tokenFiles "SERVICE_USER_TOKEN_ISSUER")) }}
+  {{- fail "provision.serviceUserTokens: set issuer (or auth.oidc.issuer) for service users with a clientId" }}
+  {{- end }}
+  {{- if not (or $tokens.audience (get $tokenFiles "SERVICE_USER_TOKEN_AUDIENCE")) }}
+  {{- fail "provision.serviceUserTokens: set audience or files.SERVICE_USER_TOKEN_AUDIENCE for service users with a clientId" }}
+  {{- end }}
+  {{- $tokenVars := list
+      (dict "key" "SERVICE_USER_TOKEN_ISSUER" "value" $issuer)
+      (dict "key" "SERVICE_USER_TOKEN_AUDIENCE" "value" $tokens.audience)
+      (dict "key" "SERVICE_USER_TOKEN_JWKS_URL" "value" $tokens.jwksUrl)
+      (dict "key" "SERVICE_USER_TOKEN_ROLE" "value" $tokens.role)
+  }}
+  {{- range $tokenVars }}
+  {{- include "plane.provision.var" (dict "key" .key "value" .value "default" "" "files" $tokenFiles) | nindent 2 }}
+  {{- end }}
   {{- end }}
   PROVISION_MANAGED_KEYS: {{ join "," $managed | quote }}
 {{- $secrets := dict }}

@@ -5,10 +5,15 @@
 
 A service user is a bot account another system uses through the API, such as
 an integration that locks work items. The chart lists them in
-PROVISION_SERVICE_USERS and mounts each one's API token as a file, so the
-account, its memberships and its token are reproduced on every deploy instead
-of being set up by hand. Nobody signs in as one: it has no usable password and
-only the mounted token reaches it.
+PROVISION_SERVICE_USERS, so the account and its memberships are reproduced on
+every deploy instead of being set up by hand. Nobody signs in as one: it has no
+usable password. Its caller reaches it in one of two ways:
+
+- clientId: the caller sends an access token from the identity provider, and
+  the token's client id picks the user (see ServiceUserTokenAuthentication).
+  Nothing secret is stored.
+- tokenFile: the chart mounts an API token as a file, and it is stored as the
+  user's API token.
 """
 
 # Python imports
@@ -39,6 +44,7 @@ ENV_KEY = "PROVISION_SERVICE_USERS"
 ROLES = {20, 15, 5}
 MIN_TOKEN_LENGTH = 32
 NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{1,38}$")
+CLIENT_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._:/-]{0,254}$")
 # The token row the deploy owns. Tokens the user creates by other means are left
 # alone, and this one is never mistaken for them.
 TOKEN_LABEL = "provisioned"
@@ -72,8 +78,14 @@ def _read_token(name, path):
     return token
 
 
-def parse_service_users(raw, default_workspace=""):
-    """Validate the chart's list. Raises before anything is written."""
+def _client_id(name, value):
+    client_id = str(value or "").strip().lower()
+    if client_id and not CLIENT_ID_PATTERN.match(client_id):
+        raise ServiceUserError(f"Service user {name}: clientId {client_id!r} is not a valid client id")
+    return client_id
+
+
+def _entries(raw):
     if not (raw or "").strip():
         return []
     try:
@@ -82,17 +94,41 @@ def parse_service_users(raw, default_workspace=""):
         raise ServiceUserError(f"{ENV_KEY} is not valid JSON: {exc}") from exc
     if not isinstance(entries, list):
         raise ServiceUserError(f"{ENV_KEY} must be a list")
-
-    users, seen = [], set()
     for entry in entries:
         if not isinstance(entry, dict):
             raise ServiceUserError(f"{ENV_KEY} entries must be objects")
-        name = str(entry.get("name") or "").strip().lower()
-        if not NAME_PATTERN.match(name):
-            raise ServiceUserError(
-                f"Service user name {name!r} must be 2-39 lowercase letters, digits, '-' or '_', "
-                "starting with a letter or digit"
-            )
+    return entries
+
+
+def _identity(entry):
+    name = str(entry.get("name") or "").strip().lower()
+    if not NAME_PATTERN.match(name):
+        raise ServiceUserError(
+            f"Service user name {name!r} must be 2-39 lowercase letters, digits, '-' or '_', "
+            "starting with a letter or digit"
+        )
+    email = str(entry.get("email") or f"{name}@service.internal").strip().lower()
+    return name, email, _client_id(name, entry.get("clientId"))
+
+
+def parse_service_user_clients(raw):
+    """Map each clientId to its user's email. Reads no token files."""
+    clients = {}
+    for entry in _entries(raw):
+        name, email, client_id = _identity(entry)
+        if not client_id:
+            continue
+        if client_id in clients:
+            raise ServiceUserError(f"Service user {name}: clientId {client_id} is used twice")
+        clients[client_id] = email
+    return clients
+
+
+def parse_service_users(raw, default_workspace=""):
+    """Validate the chart's list. Raises before anything is written."""
+    users, seen = [], set()
+    for entry in _entries(raw):
+        name, email, client_id = _identity(entry)
         if name in seen:
             raise ServiceUserError(f"Service user {name} is listed twice")
         seen.add(name)
@@ -103,23 +139,30 @@ def parse_service_users(raw, default_workspace=""):
         projects = entry.get("projects") or []
         if not isinstance(projects, list):
             raise ServiceUserError(f"Service user {name}: projects must be a list of identifiers")
+        token_file = entry.get("tokenFile")
+        if not (client_id or token_file):
+            raise ServiceUserError(f"Service user {name}: set clientId or tokenFile")
 
         users.append(
             {
                 "name": name,
                 "display_name": str(entry.get("displayName") or name).strip()[:255],
-                "email": str(entry.get("email") or f"{name}@service.internal").strip().lower(),
+                "email": email,
+                "client_id": client_id,
                 "workspace": workspace,
                 "workspace_role": _role(entry.get("workspaceRole", 15), f"Service user {name}: workspaceRole"),
                 "project_role": _role(entry.get("projectRole", 15), f"Service user {name}: projectRole"),
                 "projects": [str(p).strip().upper() for p in projects if str(p).strip()],
-                "token": _read_token(name, entry.get("tokenFile")),
+                "token": _read_token(name, token_file) if token_file else None,
             }
         )
 
-    tokens = [user["token"] for user in users]
+    tokens = [user["token"] for user in users if user["token"]]
     if len(set(tokens)) != len(tokens):
         raise ServiceUserError("Two service users share a token")
+    clients = [user["client_id"] for user in users if user["client_id"]]
+    if len(set(clients)) != len(clients):
+        raise ServiceUserError("Two service users share a clientId")
     return users
 
 
@@ -129,7 +172,7 @@ def _ensure_user(spec):
         if User.objects.filter(username=spec["name"]).exists():
             raise ServiceUserError(f"Service user {spec['name']}: the username is taken by another account")
         user = User(email=spec["email"], username=spec["name"])
-        # Only the mounted token reaches it.
+        # Only its token reaches it, never a password.
         user.set_unusable_password()
         user.is_bot = True
         user.is_active = True
@@ -180,6 +223,11 @@ def _ensure_project_member(user, project, role):
         changed = True
     ProjectUserProperty.objects.get_or_create(user=user, project=project)
     return changed
+
+
+def _retire_token(user):
+    """A user switched to clientId: its old provisioned token stops working."""
+    return bool(APIToken.objects.filter(user=user, label=TOKEN_LABEL, is_active=True).update(is_active=False))
 
 
 def _ensure_token(user, workspace, token):
@@ -237,8 +285,11 @@ def provision_service_user(spec):
             if _ensure_project_member(user, project, spec["project_role"]):
                 changes.append(f"project {identifier}")
 
-        if _ensure_token(user, workspace, spec["token"]):
-            changes.append("token")
+        if spec["token"]:
+            if _ensure_token(user, workspace, spec["token"]):
+                changes.append("token")
+        elif _retire_token(user):
+            changes.append("token retired")
     return changes
 
 
