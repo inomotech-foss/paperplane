@@ -23,6 +23,7 @@ from rest_framework.generics import GenericAPIView
 
 # Module imports
 from plane.api.middleware.api_authentication import APIKeyAuthentication
+from plane.api.middleware.service_user_authentication import ServiceUserTokenAuthentication
 from plane.api.middleware.oauth_authentication import OAuthBearerAuthentication
 from plane.api.rate_limit import ApiKeyRateThrottle
 from plane.utils.exception_logger import log_exception
@@ -51,7 +52,7 @@ class TimezoneMixin:
 
 
 class BaseAPIView(TimezoneMixin, GenericAPIView, ReadReplicaControlMixin, BasePaginator):
-    authentication_classes = [APIKeyAuthentication, OAuthBearerAuthentication]
+    authentication_classes = [APIKeyAuthentication, OAuthBearerAuthentication, ServiceUserTokenAuthentication]
 
     permission_classes = [IsAuthenticated]
 
@@ -163,7 +164,7 @@ class BaseAPIView(TimezoneMixin, GenericAPIView, ReadReplicaControlMixin, BasePa
 class BaseViewSet(TimezoneMixin, ReadReplicaControlMixin, ModelViewSet, BasePaginator):
     model = None
 
-    authentication_classes = [APIKeyAuthentication, OAuthBearerAuthentication]
+    authentication_classes = [APIKeyAuthentication, OAuthBearerAuthentication, ServiceUserTokenAuthentication]
     permission_classes = [
         IsAuthenticated,
     ]

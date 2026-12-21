@@ -17,12 +17,14 @@ from plane.db.models import (
 )
 from plane.license.utils.service_users import (
     ServiceUserError,
+    parse_service_user_clients,
     parse_service_users,
     provision_service_users,
 )
 
 TOKEN = "plane_api_" + "a" * 32
 ROTATED = "plane_api_" + "b" * 32
+CLIENT = "0b5c1f4e-1f2a-4c7e-9d3b-6a8e2f1c0d9a"
 
 
 @pytest.fixture
@@ -149,6 +151,26 @@ class TestProvisioning:
         with pytest.raises(ServiceUserError, match="another user"):
             provision()
 
+    def test_a_client_id_user_gets_no_token(self, project):
+        spec = {"name": "marmot", "projects": ["isfun"], "clientId": CLIENT}
+
+        provision_service_users({"PROVISION_SERVICE_USERS": json.dumps([spec]), "PROVISION_WORKSPACE_SLUG": "inomo"})
+
+        user = User.objects.get(username="marmot")
+        assert ProjectMember.objects.filter(member=user, project=project).exists()
+        assert not APIToken.objects.filter(user=user).exists()
+
+    def test_switching_to_a_client_id_retires_the_token(self, provision, project):
+        provision()
+        spec = {"name": "marmot", "projects": ["isfun"], "clientId": CLIENT}
+
+        result = provision_service_users(
+            {"PROVISION_SERVICE_USERS": json.dumps([spec]), "PROVISION_WORKSPACE_SLUG": "inomo"}
+        )
+
+        assert result == {"marmot": ["token retired"]}
+        assert APIToken.objects.get(token=TOKEN).is_active is False
+
     def test_a_missing_workspace_is_refused(self, provision, project):
         with pytest.raises(ServiceUserError, match="does not exist"):
             provision(workspace="elsewhere")
@@ -159,9 +181,37 @@ class TestParsing:
     def test_nothing_is_declared(self):
         assert parse_service_users("") == []
 
-    def test_the_token_file_is_required(self):
-        with pytest.raises(ServiceUserError, match="tokenFile is required"):
+    def test_a_client_id_or_a_token_file_is_required(self):
+        with pytest.raises(ServiceUserError, match="set clientId or tokenFile"):
             parse_service_users(json.dumps([{"name": "marmot"}]), "inomo")
+
+    def test_a_client_id_needs_no_token(self):
+        users = parse_service_users(json.dumps([{"name": "marmot", "clientId": CLIENT}]), "inomo")
+
+        assert users[0]["client_id"] == CLIENT
+        assert users[0]["token"] is None
+
+    def test_a_shared_client_id_is_refused(self):
+        raw = json.dumps([{"name": "one", "clientId": CLIENT}, {"name": "two", "clientId": CLIENT.upper()}])
+
+        with pytest.raises(ServiceUserError, match="share a clientId"):
+            parse_service_users(raw, "inomo")
+        with pytest.raises(ServiceUserError, match="used twice"):
+            parse_service_user_clients(raw)
+
+    def test_clients_map_to_emails_without_reading_token_files(self):
+        raw = json.dumps(
+            [
+                {"name": "marmot", "clientId": CLIENT.upper()},
+                {"name": "legacy", "tokenFile": "/nonexistent/token"},
+            ]
+        )
+
+        assert parse_service_user_clients(raw) == {CLIENT: "marmot@service.internal"}
+
+    def test_client_ids_are_validated(self):
+        with pytest.raises(ServiceUserError, match="not a valid client id"):
+            parse_service_users(json.dumps([{"name": "marmot", "clientId": "has space"}]), "inomo")
 
     def test_a_short_token_is_refused(self, token_file):
         raw = json.dumps([{"name": "marmot", "tokenFile": token_file("short")}])

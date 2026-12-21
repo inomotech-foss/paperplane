@@ -403,10 +403,18 @@ provision:
     files: {}
 
   # Bot accounts other systems use through the API, created at every API start
-  # with their memberships and API token. Nobody signs in as one. The token is
-  # read from a mounted file (api.extraVolumes/extraVolumeMounts), so it can
-  # live in the same secret the other system reads; change the file to rotate
-  # it. Removing an entry leaves the account in place.
+  # with their memberships. Nobody signs in as one. Each entry is reached in
+  # one of two ways:
+  # - clientId: the other system sends an access token from the identity
+  #   provider (in Entra: the client credentials flow, ideally with a workload
+  #   identity so it holds no secret either). The token's client id (azp or
+  #   appid claim) picks the user. Nothing secret is stored. Needs
+  #   serviceUserTokens below.
+  # - tokenFile: an API token read from a mounted file (api.extraVolumes/
+  #   extraVolumeMounts), so it can live in the same secret the other system
+  #   reads; change the file to rotate it.
+  # Switching an entry from tokenFile to clientId deactivates its old token.
+  # Removing an entry leaves the account in place.
   #   serviceUsers:
   #     - name: marmot                     # username, 2-39 of a-z 0-9 - _
   #       displayName: Marmot              # defaults to name
@@ -415,8 +423,26 @@ provision:
   #       workspaceRole: 15                # 20 admin, 15 member, 5 guest
   #       projects: [ISFUN]                # project identifiers to join
   #       projectRole: 15
-  #       tokenFile: /mnt/secrets-store/marmot-token   # 32+ characters
+  #       clientId: 00000000-0000-0000-0000-000000000000
+  #       # or: tokenFile: /mnt/secrets-store/marmot-token   # 32+ characters
   serviceUsers: []
+
+  # How access tokens for clientId service users are checked. Only app tokens
+  # are accepted: a token issued for a person (it carries scp) is refused.
+  serviceUserTokens:
+    # Token issuer. Defaults to auth.oidc.issuer. For Entra v2 tokens:
+    # https://login.microsoftonline.com/<tenant-id>/v2.0
+    issuer: ""
+    # Accepted aud values, comma separated. For Entra v2 tokens this is the
+    # client id of this API's app registration.
+    audience: ""
+    # Defaults to the jwks_uri from the issuer's discovery document.
+    jwksUrl: ""
+    # When set, the token's roles claim must contain it (an Entra app role).
+    role: ""
+    # Read any option from a mounted file, keyed by its environment variable
+    # (SERVICE_USER_TOKEN_ISSUER, _AUDIENCE, _JWKS_URL, _ROLE), as auth.oidc.files.
+    files: {}
 
 env:
 
