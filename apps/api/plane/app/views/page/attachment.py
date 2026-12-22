@@ -13,7 +13,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 
 from plane.app.serializers.request.issue_detail import AttachmentUploadSerializer
 from plane.app.serializers.response.asset import PageAttachmentUploadSerializer
-from plane.app.permissions import ProjectPagePermission
+from plane.app.permissions import ProjectPageAttachmentPermission, ProjectPagePermission
 from plane.app.serializers import PageAttachmentSerializer
 from plane.bgtasks.storage_metadata_task import get_asset_object_metadata
 from plane.db.models import FileAsset, Workspace
@@ -47,7 +47,7 @@ class PageAttachmentEndpoint(BaseAPIView):
 
     serializer_class = PageAttachmentSerializer
     model = FileAsset
-    permission_classes = [ProjectPagePermission]
+    permission_classes = [ProjectPageAttachmentPermission]
 
     def _queryset(self, slug, project_id, page_id):
         return page_attachments(slug, project_id, page_id)

@@ -148,6 +148,19 @@ class ProjectPagePermission(BasePermission):
         return True
 
 
+class ProjectPageAttachmentPermission(ProjectPagePermission):
+    """Removing a file is an edit of the page, not a deletion of it, so whoever
+    may edit the page may do it. On a locked page, snapshots included, it stays
+    with those who may delete the page."""
+
+    def has_page_access(self, request, view, method):
+        if super().has_page_access(request, view, method):
+            return True
+        if method != "DELETE" or not super().has_page_access(request, view, "PATCH"):
+            return False
+        return not Page.objects.filter(pk=view.kwargs.get("page_id"), is_locked=True).exists()
+
+
 class ProjectPageCommentPermission(ProjectPagePermission):
     """Page access decides who can reach the comment endpoints: the page owner,
     or any active project member on a public page. Per-action rules — the guest

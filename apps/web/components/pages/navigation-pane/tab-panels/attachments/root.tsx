@@ -29,6 +29,8 @@ export const PageAttachments = observer(function PageAttachments(props: Props) {
 
   const projectId = page.project_ids?.[0];
   const disabled = !page.canCurrentUserEditPage;
+  // Mirrors ProjectPageAttachmentPermission: files of a locked page stay with those who may delete the page.
+  const canRemove = page.canCurrentUserDeletePage || (page.canCurrentUserEditPage && !page.is_locked);
 
   const { attachments, uploadingCount, upload, remove } = usePageAttachments({
     workspaceSlug: workspaceSlug?.toString(),
@@ -58,7 +60,7 @@ export const PageAttachments = observer(function PageAttachments(props: Props) {
       </h5>
 
       {attachments.map((attachment) => (
-        <PageAttachmentListItem key={attachment.id} attachment={attachment} disabled={disabled} onDelete={remove} />
+        <PageAttachmentListItem key={attachment.id} attachment={attachment} disabled={!canRemove} onDelete={remove} />
       ))}
 
       {!disabled && (

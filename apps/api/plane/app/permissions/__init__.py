@@ -20,4 +20,4 @@ from .project import (
     ProjectAdminPermission,
 )
 from .base import allow_permission, issue_hidden_from_guest, visible_issue_q, ROLE
-from .page import ProjectPagePermission
+from .page import ProjectPageAttachmentPermission, ProjectPagePermission

@@ -281,6 +281,32 @@ class TestPageAttachmentDelete:
 
         assert response.status_code == 404
 
+    @pytest.mark.parametrize(
+        ("role", "page_fields", "expected"),
+        [
+            (15, {}, 204),
+            (15, {"is_locked": True}, 403),
+            (15, {"access": Page.PRIVATE_ACCESS}, 403),
+            (5, {}, 403),
+            (20, {"is_locked": True}, 204),
+        ],
+        ids=["member", "member-locked", "member-private", "guest", "admin-locked"],
+    )
+    def test_whoever_may_edit_the_page_may_delete(
+        self, workspace, project, page, attachment, role, page_fields, expected
+    ):
+        user = User.objects.create(email=f"{uuid4().hex}@example.com", username=uuid4().hex)
+        WorkspaceMember.objects.create(workspace=workspace, member=user, role=role)
+        ProjectMember.objects.create(project=project, member=user, workspace=workspace, role=role)
+        Page.objects.filter(pk=page.pk).update(**page_fields)
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        response = client.delete(detail_url(workspace.slug, project.id, page.id, attachment.id))
+
+        assert response.status_code == expected
+        assert FileAsset.objects.filter(pk=attachment.pk).exists() is (expected != 204)
+
 
 @pytest.mark.contract
 @pytest.mark.django_db
