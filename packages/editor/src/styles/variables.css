@@ -297,6 +297,14 @@
   }
 }
 
+/* an included page has no page margins of its own: in a table cell they would leave no room for its content.
+   Has to come after the static paddings above, which are equally specific. */
+#page-content-container .editor-include-block .frame-renderer .editor-container,
+#page-content-container .editor-include-block .frame-renderer .document-editor-loader {
+  padding-left: 0;
+  padding-right: 0;
+}
+
 @container page-content-container (max-width: 930px) {
   .page-summary-container {
     display: none;
