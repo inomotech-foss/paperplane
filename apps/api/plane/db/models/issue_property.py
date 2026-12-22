@@ -102,8 +102,10 @@ class IssueProperty(ProjectBaseModel):
         blank=True,
         related_name="issue_properties",
         db_index=True,
-        help_text="The work item type this property is scoped to. NULL means the property applies to every work item type in the project.",  # noqa: E501
+        help_text="The work item type this property is scoped to, the first one if there are several. NULL means the property applies to every work item type in the project.",  # noqa: E501
     )
+    # Read and set the types through `issue_types`; this only holds those after the first.
+    other_issue_types = models.ManyToManyField("db.IssueType", blank=True, related_name="+")
     derivation = models.CharField(
         max_length=20,
         choices=PropertyDerivationChoices.choices,
@@ -128,6 +130,36 @@ class IssueProperty(ProjectBaseModel):
         verbose_name_plural = "Issue Properties"
         db_table = "issue_properties"
         ordering = ("sort_order",)
+
+    @staticmethod
+    def of_issue_type(issue_type_id):
+        """The condition for properties scoped to this type, alone or among others (not the unscoped ones)."""
+        others = IssueProperty.other_issue_types.through.objects.filter(issuetype_id=issue_type_id)
+        return Q(issue_type_id=issue_type_id) | Q(pk__in=others.values("issueproperty_id"))
+
+    @staticmethod
+    def unscoped():
+        """The condition for properties that apply to every type."""
+        others = IssueProperty.other_issue_types.through.objects.filter(issuetype__deleted_at__isnull=True)
+        return Q(issue_type__isnull=True) & ~Q(pk__in=others.values("issueproperty_id"))
+
+    @property
+    def issue_types(self):
+        """The types this property is scoped to. Empty means every type of the project."""
+        first = [self.issue_type] if self.issue_type_id else []
+        return first + [other for other in self.other_issue_types.all() if other.pk != self.issue_type_id]
+
+    def set_issue_types(self, issue_types):
+        """Scope this property to `issue_types`, or to every type when empty. Values are kept either way."""
+        issue_types = list(dict.fromkeys(issue_types))
+        self.issue_type = issue_types[0] if issue_types else None
+        self.save(update_fields=["issue_type", "updated_at"])
+        self.other_issue_types.set(issue_types[1:])
+
+    def applies_to(self, issue_type_id):
+        """Whether work items of this type have this property."""
+        issue_types = self.issue_types
+        return not issue_types or any(str(issue_type.pk) == str(issue_type_id) for issue_type in issue_types)
 
     @property
     def is_multi_option(self):

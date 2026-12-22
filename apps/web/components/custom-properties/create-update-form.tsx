@@ -77,13 +77,14 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
   // states
   const [displayName, setDisplayName] = useState(propertyToUpdate?.display_name ?? "");
   const [propertyType, setPropertyType] = useState<TIssueCustomPropertyType>(propertyToUpdate?.property_type ?? "TEXT");
-  const [issueType, setIssueType] = useState<string | null>(propertyToUpdate?.issue_type ?? null);
+  const [issueTypeIds, setIssueTypeIds] = useState<string[]>(propertyToUpdate?.issue_types ?? []);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const table = useTableColumnsDraft(propertyToUpdate);
   // derived values
   const issueTypes = getActiveProjectIssueTypes(projectId?.toString()) ?? [];
-  const selectedIssueType = getIssueTypeById(issueType);
-  // "" stands for "applies to all types" (a null issue_type)
+  const selectedIssueTypes = issueTypeIds.flatMap((typeId) => getIssueTypeById(typeId) ?? []);
+  const [onlyIssueType] = selectedIssueTypes.length === 1 ? selectedIssueTypes : [];
+  // "" stands for "applies to all types" (no issue_types)
   const issueTypeOptions: TIssueTypeOption[] = [
     { id: "", name: t("work_item_custom_properties.settings.applies_to_all_types") },
     ...issueTypes.map((type) => ({ id: type.id, name: type.name, logo_props: type.logo_props })),
@@ -105,7 +106,7 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
       if (isUpdating)
         await operationsCallbacks.updateProperty(propertyToUpdate.id, {
           display_name: trimmedName,
-          issue_type: issueType,
+          issue_types: issueTypeIds,
           ...source,
         });
       else
@@ -115,7 +116,7 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
           property_type: resolved.type,
           relation_type: resolved.relationType,
           is_multi: resolved.isMulti,
-          issue_type: issueType,
+          issue_types: issueTypeIds,
           ...source,
         });
       onClose();
@@ -191,9 +192,11 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
         </div>
         {issueTypes.length > 0 && (
           <Select<TIssueTypeOption>
+            multiple
             getValues={() => issueTypeOptions}
-            value={issueTypeOptions.find((option) => option.id === (issueType ?? "")) ?? null}
-            onChange={(value) => setIssueType(value || null)}
+            valueIds={issueTypeIds.length > 0 ? issueTypeIds : [""]}
+            // picking "All types" clears the others, picking a type clears "All types"
+            onChange={(ids) => setIssueTypeIds(issueTypeIds.length > 0 && ids.includes("") ? [] : ids.filter(Boolean))}
             getOptionValue={(option) => option.id}
             getOptionLabel={(option) => option.name}
             getOptionIcon={(option) => (option.logo_props ? <Logo logo={option.logo_props} size={14} /> : undefined)}
@@ -202,11 +205,12 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
           >
             <Select.Trigger
               variant="select-md"
-              className="w-auto"
-              prependIcon={selectedIssueType ? <Logo logo={selectedIssueType.logo_props} size={14} /> : undefined}
+              className="w-auto max-w-60"
+              prependIcon={onlyIssueType ? <Logo logo={onlyIssueType.logo_props} size={14} /> : undefined}
             >
               <span className="min-w-0 grow truncate text-left whitespace-nowrap">
-                {selectedIssueType?.name ?? t("work_item_custom_properties.settings.applies_to_all_types")}
+                {selectedIssueTypes.map((type) => type.name).join(", ") ||
+                  t("work_item_custom_properties.settings.applies_to_all_types")}
               </span>
             </Select.Trigger>
           </Select>

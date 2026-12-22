@@ -3,7 +3,7 @@
 
 """Moving the rows of a work item type to another type, with the custom property values they carry.
 
-Values of properties scoped to the old type alone would be hidden on the new type, so each
+Values of properties the new type does not have would be hidden on it, so each
 such property with values must be mapped to a compatible property of the new type or
 dropped explicitly. Properties both types share keep their values untouched.
 """
@@ -170,10 +170,16 @@ class TypeReferences:
         ids |= {action_project for action in self.actions if (action_project := _action_project_id(action))}
         return {str(project_id) for project_id in ids}
 
-    def own_properties(self):
-        """Properties of the old type alone whose values the rows in scope carry, with how many use them."""
+    def own_properties(self, replacement=None):
+        """Properties scoped to the old type whose values the rows in scope carry, with how many use them.
+
+        Leaves out those `replacement` has too, their values stay as they are.
+        """
+        scoped = IssueProperty.objects.filter(IssueProperty.of_issue_type(self.issue_type.id))
+        if replacement is not None:
+            scoped = scoped.exclude(IssueProperty.of_issue_type(replacement.id))
         properties = (
-            IssueProperty.objects.filter(issue_type_id=self.issue_type.id, project_id__in=self.project_ids())
+            scoped.filter(project_id__in=self.project_ids())
             .exclude(derivation__in=COMPUTED)
             .order_by("project_id", "sort_order")
         )
@@ -253,7 +259,7 @@ class TypeReferences:
             raise MigrationError({"property_mapping": "property_mapping must be an object keyed by property id."})
         errors = {}
         plan = []
-        for entry in self.own_properties():
+        for entry in self.own_properties(replacement):
             prop = entry["property"]
             decision = mapping.get(str(prop.id))
             if not isinstance(decision, dict):
@@ -280,7 +286,7 @@ class TypeReferences:
         if not target_id or not is_valid_uuid(str(target_id)):
             return f"Map {prop.display_name or prop.name} to a property of the new type or drop it."
         target = IssueProperty.objects.filter(pk=target_id, project_id=prop.project_id, is_active=True).first()
-        if target is None or target.issue_type_id not in (None, replacement.id) or _is_computed(target):
+        if target is None or not target.applies_to(replacement.id) or _is_computed(target):
             return "The target property is not available on the new type."
         if not _compatible(prop, target):
             return f"{target.display_name or target.name} cannot hold the values of {prop.display_name or prop.name}."
@@ -503,10 +509,11 @@ def type_change_error(work_item, new_type_id):
     """Why changing `work_item` to `new_type_id` in a plain update would lose data, or None."""
     if not work_item.type_id or str(work_item.type_id) == str(new_type_id):
         return None
+    lost = IssueProperty.objects.filter(IssueProperty.of_issue_type(work_item.type_id)).exclude(
+        IssueProperty.of_issue_type(new_type_id)
+    )
     hidden = (
-        IssuePropertyValue.objects.filter(
-            issue_id=work_item.id, property__issue_type_id=work_item.type_id, is_derived=False
-        )
+        IssuePropertyValue.objects.filter(issue_id=work_item.id, property__in=lost, is_derived=False)
         .exclude(property__derivation__in=COMPUTED)
         .exists()
     )

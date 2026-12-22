@@ -33,6 +33,7 @@ import { useMember } from "@/hooks/store/use-member";
 import {
   describeSingleValue,
   getCompatibleTargets,
+  getLostProperties,
   getUnmatchedOptions,
   isMappingComplete,
   toPropertyMapping,
@@ -206,7 +207,10 @@ const useTypeMigration = (props: TIssueTypeMigrationDialogProps) => {
   );
   const replacementTypeId = props.replacementTypeId ?? chosenTypeId;
   const needsReplacement = !!preview && countTypeReferences(preview.references) > 0;
-  const properties = needsReplacement && replacementTypeId ? (preview?.properties ?? []) : [];
+  const properties =
+    needsReplacement && replacementTypeId
+      ? getLostProperties(preview?.properties ?? [], replacementTypeId, getPropertyById)
+      : [];
   const isMapped = !!replacementTypeId && isMappingComplete(properties, decisions, getPropertyById);
 
   const reset = () => {

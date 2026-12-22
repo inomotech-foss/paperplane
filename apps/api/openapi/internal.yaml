@@ -26632,6 +26632,11 @@ components:
           items:
             $ref: '#/components/schemas/IssuePropertyOption'
           readOnly: true
+        issue_types:
+          type: array
+          items:
+            type: string
+            format: uuid
         created_at:
           type: string
           format: date-time
@@ -26704,11 +26709,13 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The work item type this property is scoped to. NULL means the
-            property applies to every work item type in the project.
+          description: The work item type this property is scoped to, the first one
+            if there are several. NULL means the property applies to every work item
+            type in the project.
       required:
       - id
       - options
+      - issue_types
       - created_at
       - updated_at
       - deleted_at
@@ -26738,6 +26745,11 @@ components:
           items:
             $ref: '#/components/schemas/IssuePropertyOptionRequest'
           description: Only for option properties
+        issue_types:
+          type: array
+          items:
+            type: string
+            format: uuid
         name:
           type: string
           minLength: 1
@@ -26779,8 +26791,9 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The work item type this property is scoped to. NULL means the
-            property applies to every work item type in the project.
+          description: The work item type this property is scoped to, the first one
+            if there are several. NULL means the property applies to every work item
+            type in the project.
       required:
       - name
     IssuePropertyOption:
@@ -32788,6 +32801,11 @@ components:
     PatchedIssuePropertyRequest:
       type: object
       properties:
+        issue_types:
+          type: array
+          items:
+            type: string
+            format: uuid
         name:
           type: string
           minLength: 1
@@ -32829,8 +32847,9 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The work item type this property is scoped to. NULL means the
-            property applies to every work item type in the project.
+          description: The work item type this property is scoped to, the first one
+            if there are several. NULL means the property applies to every work item
+            type in the project.
     PatchedIssueTypeRequest:
       type: object
       properties:

@@ -2,6 +2,7 @@
 // See the LICENSE file for details.
 
 import type { TIssueCustomProperty, TIssueCustomPropertyValue } from "@plane/types";
+import { propertyAppliesToType } from "@plane/types";
 import { renderFormattedDate } from "@plane/utils";
 import type { TTypeMigrationProperty } from "@/services/issue/issue-type-migration.service";
 
@@ -23,11 +24,22 @@ export const getCompatibleTargets = (
       property.project === source.project_id &&
       property.is_active &&
       !COMPUTED.has(property.derivation) &&
-      (property.issue_type === null || property.issue_type === replacementTypeId) &&
+      propertyAppliesToType(property, replacementTypeId) &&
       property.property_type === source.property_type &&
       property.is_multi === source.is_multi &&
       (property.relation_type ?? null) === (source.relation_type ?? null)
   );
+
+/** The properties whose values need a decision: those the new type has too keep theirs. */
+export const getLostProperties = (
+  sources: TTypeMigrationProperty[],
+  replacementTypeId: string,
+  getProperty: (propertyId: string) => TIssueCustomProperty | null
+) =>
+  sources.filter((source) => {
+    const property = getProperty(source.id);
+    return !property || !propertyAppliesToType(property, replacementTypeId);
+  });
 
 /** The used options of `source` without an option of the same name on `target`. */
 export const getUnmatchedOptions = (

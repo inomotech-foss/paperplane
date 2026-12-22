@@ -18,6 +18,7 @@ import { cn } from "@plane/utils";
 // local imports
 import { useDescribeDerivation } from "@/components/issues/issue-detail/custom-properties/derived-value";
 import { CustomPropertyIcon } from "@/components/issues/issue-detail/custom-properties/property-icon";
+import { useIssueTypes } from "@/hooks/store/use-issue-types";
 import type { TCustomPropertyOperationsCallbacks } from "./create-update-form";
 import { CreateUpdateCustomPropertyForm, getPropertyTypeLabelKey } from "./create-update-form";
 import type { TCustomPropertyOptionOperationsCallbacks } from "./options-list";
@@ -45,9 +46,11 @@ export const CustomPropertyItem = observer(function CustomPropertyItem(props: TC
   const [isEditing, setIsEditing] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const describeDerivation = useDescribeDerivation();
+  const { getIssueTypeById } = useIssueTypes();
   // derived values: a looked-up option property shows the source's options, it has none to manage
   const hasOptions = property.property_type === "OPTION" && property.derivation !== "LOOKUP";
   const derivationSummary = property.derivation === "NONE" ? undefined : describeDerivation(property);
+  const issueTypeNames = property.issue_types.flatMap((typeId) => getIssueTypeById(typeId)?.name ?? []).join(", ");
   const sortedOptions = sortBy(property.options, "sort_order");
 
   const handleToggleActive = async (isActive: boolean) => {
@@ -100,6 +103,7 @@ export const CustomPropertyItem = observer(function CustomPropertyItem(props: TC
           <span className="shrink-0 rounded-sm bg-layer-1 px-1.5 py-0.5 text-10 text-tertiary uppercase">
             {t(getPropertyTypeLabelKey(property.property_type, property.relation_type))}
           </span>
+          {issueTypeNames && <span className="truncate text-11 text-tertiary">{issueTypeNames}</span>}
           {derivationSummary && (
             <span className="flex min-w-0 items-center gap-1 truncate text-11 text-tertiary">
               <DerivationIcon derivation={property.derivation} />

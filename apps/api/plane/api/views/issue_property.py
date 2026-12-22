@@ -61,8 +61,8 @@ def project_issue_properties(slug, project_id, user):
         )
         .filter(project__archived_at__isnull=True)
         .select_related("project")
-        .select_related("workspace")
-        .prefetch_related("options")
+        .select_related("workspace", "issue_type")
+        .prefetch_related("options", "other_issue_types")
         .distinct()
     )
 
@@ -101,11 +101,11 @@ class IssuePropertyListCreateAPIEndpoint(BaseAPIView):
         tracking for integration purposes; a duplicate external id returns 409.
 
         Under a work item type the new property is scoped to that type,
-        overriding any `issue_type` in the body.
+        overriding any `issue_type` or `issue_types` in the body.
         """
         data = request.data
         if issue_type_id is not None:
-            data = {**data, "issue_type": str(issue_type_id)}
+            data = {**data, "issue_types": [str(issue_type_id)]}
         options = data.get("options", [])
         property_type = data.get("property_type")
 
@@ -204,7 +204,7 @@ class IssuePropertyListCreateAPIEndpoint(BaseAPIView):
         if issue_type_id is not None:
             queryset, error = filter_properties_by_issue_type(queryset, issue_type_id)
         elif str(request.GET.get("unscoped", "")).lower() == "true":
-            queryset, error = queryset.filter(issue_type__isnull=True), None
+            queryset, error = queryset.filter(IssueProperty.unscoped()), None
         else:
             queryset, error = filter_properties_by_issue_type(queryset, request.GET.get("issue_type"))
         if error is not None:

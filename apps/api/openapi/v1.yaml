@@ -18513,6 +18513,10 @@ components:
         Includes the nested read-only list of options. On create, options for
         OPTION properties can be supplied inline through the
         `options` field handled by the view.
+
+        `issue_types` lists the work item types the property is scoped to; empty
+        means every type. `issue_type` is the first of them. Setting `issue_type`
+        to another type scopes the property to that type alone.
       properties:
         id:
           type: string
@@ -18523,6 +18527,11 @@ components:
           items:
             $ref: '#/components/schemas/IssuePropertyOption'
           readOnly: true
+        issue_types:
+          type: array
+          items:
+            type: string
+            format: uuid
         created_at:
           type: string
           format: date-time
@@ -18595,8 +18604,9 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The work item type this property is scoped to. NULL means the
-            property applies to every work item type in the project.
+          description: The work item type this property is scoped to, the first one
+            if there are several. NULL means the property applies to every work item
+            type in the project.
       required:
       - name
     IssuePropertyOption:
@@ -18709,7 +18719,16 @@ components:
         Includes the nested read-only list of options. On create, options for
         OPTION properties can be supplied inline through the
         `options` field handled by the view.
+
+        `issue_types` lists the work item types the property is scoped to; empty
+        means every type. `issue_type` is the first of them. Setting `issue_type`
+        to another type scopes the property to that type alone.
       properties:
+        issue_types:
+          type: array
+          items:
+            type: string
+            format: uuid
         name:
           type: string
           minLength: 1
@@ -18751,8 +18770,9 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The work item type this property is scoped to. NULL means the
-            property applies to every work item type in the project.
+          description: The work item type this property is scoped to, the first one
+            if there are several. NULL means the property applies to every work item
+            type in the project.
       required:
       - name
     IssueRelation:
@@ -22439,7 +22459,16 @@ components:
         Includes the nested read-only list of options. On create, options for
         OPTION properties can be supplied inline through the
         `options` field handled by the view.
+
+        `issue_types` lists the work item types the property is scoped to; empty
+        means every type. `issue_type` is the first of them. Setting `issue_type`
+        to another type scopes the property to that type alone.
       properties:
+        issue_types:
+          type: array
+          items:
+            type: string
+            format: uuid
         name:
           type: string
           minLength: 1
@@ -22481,8 +22510,9 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The work item type this property is scoped to. NULL means the
-            property applies to every work item type in the project.
+          description: The work item type this property is scoped to, the first one
+            if there are several. NULL means the property applies to every work item
+            type in the project.
     PatchedIssueRequest:
       type: object
       description: |-

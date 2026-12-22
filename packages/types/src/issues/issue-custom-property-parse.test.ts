@@ -7,9 +7,23 @@ import {
   parseBulkPropertyValues,
   parseDerivationConfig,
   parseIssueCustomProperty,
+  propertyAppliesToType,
   parsePropertyValueMap,
   parsePropertyValuesResponse,
 } from "./issue-custom-property-parse";
+
+describe("propertyAppliesToType", () => {
+  it("applies to each of its types, or to all without one", () => {
+    const shared = { issue_types: ["bug", "story"] };
+    expect(["bug", "story", "task", null].map((typeId) => propertyAppliesToType(shared, typeId))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(propertyAppliesToType({ issue_types: [] }, null)).toBe(true);
+  });
+});
 
 describe("parseDerivationConfig", () => {
   it("keeps lookup and rollup settings", () => {
@@ -74,8 +88,10 @@ describe("parseIssueCustomProperty", () => {
       updated_by: null,
       project: "pr1",
       workspace: "w1",
-      issue_type: null,
+      issue_type: "bug",
+      issue_types: ["bug", "story"],
     });
+    expect(property.issue_types).toEqual(["bug", "story"]);
     expect(property).toMatchObject({ relation_type: null, settings: {}, derivation_config: {} });
   });
 });

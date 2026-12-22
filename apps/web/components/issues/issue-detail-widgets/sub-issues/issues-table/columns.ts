@@ -18,7 +18,7 @@ export const getSubWorkItemColumns = (
 ): TIssueCustomProperty[] => {
   const typeIds = new Set([...childTypeIds].filter((typeId): typeId is string => !!typeId));
   return properties.filter(
-    (property) => !!property.issue_type && typeIds.has(property.issue_type) && property.property_type !== "TABLE"
+    (property) => property.issue_types.some((typeId) => typeIds.has(typeId)) && property.property_type !== "TABLE"
   );
 };
 
@@ -38,7 +38,7 @@ export const getSummedColumnIds = (properties: TIssueCustomProperty[]): Set<stri
 
 /** The types among the children that have fields of their own: their children are the table's rows. */
 export const getTableTypeIds = (columns: TIssueCustomProperty[]): Set<string> =>
-  new Set(columns.flatMap((property) => (property.issue_type ? [property.issue_type] : [])));
+  new Set(columns.flatMap((property) => property.issue_types));
 
 /** The sum of a number column over the rows, or undefined when no row has a value. */
 export const sumNumbers = (values: (TIssueCustomPropertyValue | undefined)[]): number | undefined => {

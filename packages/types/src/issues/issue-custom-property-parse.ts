@@ -87,9 +87,18 @@ export function parsePropertyValueMap(value: unknown): TIssueCustomPropertyValue
   return map;
 }
 
+/** Whether work items of this type have the property. */
+export const propertyAppliesToType = (
+  property: Pick<TIssueCustomProperty, "issue_types">,
+  issueTypeId: string | null | undefined
+): boolean => property.issue_types.length === 0 || (!!issueTypeId && property.issue_types.includes(issueTypeId));
+
 export function parseIssueCustomProperty(property: ApiSchema<"IssueProperty">): TIssueCustomProperty {
+  // `issue_type` is the first of `issue_types`, for older API clients
+  const { issue_type: _firstType, ...rest } = property;
   return {
-    ...property,
+    ...rest,
+    issue_types: property.issue_types,
     relation_type: property.relation_type || null,
     settings: isRecord(property.settings) ? property.settings : {},
     derivation_config: parseDerivationConfig(property.derivation_config),

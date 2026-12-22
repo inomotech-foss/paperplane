@@ -107,11 +107,8 @@ export type TIssueCustomProperty = {
   options: TIssueCustomPropertyOption[];
   project: string;
   workspace: string;
-  /**
-   * The work item type this property is scoped to. `null` means the property
-   * applies to all work item types of the project (unscoped).
-   */
-  issue_type: string | null;
+  /** The work item types this property is scoped to. Empty means all types of the project. */
+  issue_types: string[];
   derivation: TIssueCustomPropertyDerivation;
   derivation_config: TIssueCustomPropertyDerivationConfig;
 };

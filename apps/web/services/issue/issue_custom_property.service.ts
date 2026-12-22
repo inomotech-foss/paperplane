@@ -27,7 +27,7 @@ export type TPropertyUpdateBody = Partial<
     | "is_required"
     | "sort_order"
     | "settings"
-    | "issue_type"
+    | "issue_types"
     | "derivation"
     | "derivation_config"
   >
