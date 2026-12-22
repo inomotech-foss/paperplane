@@ -57,18 +57,18 @@ def stack_email_notification():
         EmailNotificationLog.objects.filter(processed_at__isnull=True).order_by("receiver", "created_at").values()
     )
 
-    # {receiver_id: {entity_id: {"name": entity_name, "ids": [...], "data": {actor_id: [data, ...]}}}}
+    # {receiver_id: {(entity_name, entity_id): {"ids": [...], "data": {actor_id: [data, ...]}}}}
     grouped = {}
     for notification in email_notifications:
         entity = grouped.setdefault(str(notification.get("receiver_id")), {}).setdefault(
-            notification.get("entity_identifier"), {"name": notification.get("entity_name"), "ids": [], "data": {}}
+            (notification.get("entity_name"), notification.get("entity_identifier")), {"ids": [], "data": {}}
         )
         entity["ids"].append(notification.get("id"))
         entity["data"].setdefault(str(notification.get("triggered_by_id")), []).append(notification.get("data"))
 
     for receiver_id, entities in grouped.items():
-        for entity_identifier, entity in entities.items():
-            if entity["name"] == "page":
+        for (entity_name, entity_identifier), entity in entities.items():
+            if entity_name in ("page", "page_review"):
                 send_page_mention_email.delay(
                     page_id=entity_identifier,
                     notification_data=entity["data"],
@@ -281,12 +281,12 @@ def send_email_notification(issue_id, notification_data, receiver_id, email_noti
 
 @shared_task
 def send_page_mention_email(page_id, notification_data, receiver_id, email_notification_ids):
-    """Email a user who was mentioned on a page or in one of its comments.
+    """Email a user who was mentioned on a page or in one of its comments, or asked to review it.
 
     ``notification_data`` is ``{actor_id: [log_data, ...]}`` where each
-    ``log_data`` carries the page details and either a ``comment`` or a
-    ``mention`` with a snippet, captured when the EmailNotificationLog row was
-    created.
+    ``log_data`` carries the page details and a ``comment``, a ``mention`` or a
+    ``review`` with a snippet, captured when the EmailNotificationLog row was
+    created. Review requests are never mixed with mentions in one call.
     """
     sorted_ids = sorted(email_notification_ids)
     ids_str = "_".join(str(notification_id) for notification_id in sorted_ids)
@@ -305,12 +305,14 @@ def send_page_mention_email(page_id, notification_data, receiver_id, email_notif
         page_name = page.name
         page_url = None
         in_comment = True
+        is_review = False
         for actor_id, changes in notification_data.items():
             actor = User.objects.get(pk=actor_id)
             for change in changes:
                 page_payload = change.get("page", {})
                 in_comment = in_comment and "comment" in change
-                mention_payload = change.get("comment") or change.get("mention") or {}
+                is_review = is_review or "review" in change
+                mention_payload = change.get("comment") or change.get("mention") or change.get("review") or {}
                 page_name = page_payload.get("name") or page_name
                 if page_payload.get("project_id"):
                     page_url = f"{base_url}/{page.workspace.slug}/projects/{page_payload['project_id']}/pages/{page.id}"
@@ -327,12 +329,16 @@ def send_page_mention_email(page_id, notification_data, receiver_id, email_notif
                     }
                 )
 
-        subject = (
-            f"You were mentioned {'in a comment ' if in_comment else ''}on {remove_unwanted_characters(page_name)}"
-        )
+        if is_review:
+            heading, action = "Your review was requested", "requested your review"
+            subject = f"Review requested: {remove_unwanted_characters(page_name)}"
+        else:
+            heading, action = f"You were mentioned{' in a comment' if in_comment else ''}", "mentioned you"
+            subject = f"{heading} on {remove_unwanted_characters(page_name)}"
         context = {
             "subject": subject,
-            "in_comment": in_comment,
+            "heading": heading,
+            "action": action,
             "receiver": {"email": receiver.email},
             "page": {"name": page_name, "url": page_url},
             "mentions": mentions,

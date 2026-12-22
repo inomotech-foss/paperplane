@@ -25,6 +25,9 @@ Who may do what:
   submitted the version nor edited the page since the last approval.
 - review date: an approver or a project admin, through either API.
 
+Submitting notifies every approver who could decide on the version, in the
+app and, unless they turned mention emails off, by email.
+
 Baseline: a page can also be put in force without a review, once, when
 approvals are switched on for an existing wiki. Only project admins do it, in
 the app's approval settings (a project-level endpoint, run as a background
@@ -47,7 +50,10 @@ from rest_framework import status
 
 from plane.importers.confluence.document_status import APPROVED_STATUSES, parse_document_status
 from plane.utils import page_metadata
+from plane.utils.notification_preference import notification_preferences
 from plane.db.models import (
+    EmailNotificationLog,
+    Notification,
     Page,
     PageApproval,
     PageApprovalEvent,
@@ -64,6 +70,9 @@ ADMIN_ROLE = 20
 # Without an explicit date, an approval schedules the next review this far out
 # (ISO 27001 7.5 / 9001 7.5: documents are reviewed periodically).
 DEFAULT_REVIEW_INTERVAL = timedelta(days=365)
+
+# The app words a page notification by its sender.
+REVIEW_REQUESTED_SENDER = "in_app:page:review_requested"
 
 
 class ApprovalError(Exception):
@@ -329,6 +338,54 @@ def _locked_page(page_id):
     return Page.objects.select_for_update().get(pk=page_id)
 
 
+def _notify_approvers(page, approval, user, comment):
+    """Tell the approvers who may decide on the submitted version that it waits for them."""
+    approver_ids = PageApprover.objects.filter(project_id=approval.project_id).values("member_id")
+    receivers = ProjectMember.objects.filter(
+        project_id=approval.project_id, member_id__in=approver_ids, is_active=True, member__is_bot=False
+    ).exclude(member_id__in=contributors(page, approval))
+    if page.access == Page.PRIVATE_ACCESS:
+        receivers = receivers.filter(member_id=page.owned_by_id)
+    receiver_ids = list(receivers.values_list("member_id", flat=True).distinct())
+    if not receiver_ids:
+        return
+
+    page_data = {"id": str(page.id), "name": page.name, "project_id": str(approval.project_id)}
+    Notification.objects.bulk_create(
+        [
+            Notification(
+                workspace_id=approval.workspace_id,
+                project_id=approval.project_id,
+                sender=REVIEW_REQUESTED_SENDER,
+                triggered_by_id=user.id,
+                receiver_id=receiver_id,
+                entity_identifier=page.id,
+                entity_name="page",
+                title=f"{user.display_name or user.email} requested your review of {page.name}",
+                message_stripped=comment,
+                data={"page": {**page_data, "workspace_slug": page.workspace.slug}},
+            )
+            for receiver_id in receiver_ids
+        ],
+        batch_size=100,
+    )
+    preferences = notification_preferences(receiver_ids)
+    EmailNotificationLog.objects.bulk_create(
+        [
+            EmailNotificationLog(
+                triggered_by_id=user.id,
+                receiver_id=receiver_id,
+                entity_identifier=page.id,
+                entity_name="page_review",
+                data={"page": page_data, "review": {"snippet": comment[:300]}},
+            )
+            for receiver_id in receiver_ids
+            if preferences[str(receiver_id)].mention
+        ],
+        batch_size=100,
+    )
+
+
 def submit(page, project_id, user, comment=""):
     require_enabled(project_id)
     with transaction.atomic():
@@ -346,6 +403,7 @@ def submit(page, project_id, user, comment=""):
         approval.submitted_at = timezone.now()
         approval.save(update_fields=["status", "submitted_version", "submitted_by", "submitted_at", "updated_at"])
         _log(approval, PageApprovalEvent.SUBMITTED, user, version=version, comment=comment)
+        _notify_approvers(page, approval, user, comment or "")
     return approval
 
 

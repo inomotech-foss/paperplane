@@ -357,6 +357,17 @@ class ConfluenceBackup:
             return []
         return sorted(path for path in directory.iterdir() if path.is_file() and not path.name.startswith(("~", ".")))
 
+    def pages_with_attachment(self, filenames):
+        """Ids of the pages holding a file under any of these names."""
+        directory = self.space_dir / "attachments"
+        if not directory.is_dir():
+            return []
+        return sorted(
+            entry.name
+            for entry in directory.iterdir()
+            if entry.is_dir() and any(path.name in filenames for path in self.attachments(entry.name))
+        )
+
 
 def space_keys(root, include_personal=False):
     """Every space backed up under `root`, in a stable order.

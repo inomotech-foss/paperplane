@@ -176,7 +176,9 @@
     "invalid_url_error": "Voer een geldige http- of https-URL in",
     "empty_state": "Nog geen embed toegevoegd",
     "origin_not_allowed": "Deze herkomst kan hier niet worden ingesloten.",
-    "iframe_title": "Ingesloten inhoud"
+    "iframe_title": "Ingesloten inhoud",
+    "show_as_link": "Als link weergeven",
+    "no_preview": "Voor deze link is geen voorbeeld beschikbaar."
   },
   "page_query_block": {
     "loading": "Pagina's laden",

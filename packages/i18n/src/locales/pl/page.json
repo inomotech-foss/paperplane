@@ -176,7 +176,9 @@
     "invalid_url_error": "Wprowadź prawidłowy adres URL http lub https",
     "empty_state": "Nie osadzono jeszcze żadnej zawartości",
     "origin_not_allowed": "Tego źródła nie można tutaj osadzić.",
-    "iframe_title": "Osadzona zawartość"
+    "iframe_title": "Osadzona zawartość",
+    "show_as_link": "Pokaż jako link",
+    "no_preview": "Podgląd tego linku jest niedostępny."
   },
   "page_query_block": {
     "loading": "Ładowanie stron",

@@ -31,7 +31,8 @@ export const PageAttachmentsBlock = observer(function PageAttachmentsBlock(props
   });
 
   return (
-    <div className="rounded-md border border-subtle px-2 py-1.5">
+    // The editor's prose styles give every <p> a margin, which pushes a row's name and size out of it.
+    <div className="not-prose rounded-md border border-subtle px-2 py-1.5">
       {attachments.length > 0 ? (
         attachments.map((attachment) => <PageAttachmentListItem key={attachment.id} attachment={attachment} />)
       ) : (

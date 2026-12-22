@@ -176,7 +176,9 @@
     "invalid_url_error": "Ingrese una URL http o https válida",
     "empty_state": "Aún no se ha incrustado nada",
     "origin_not_allowed": "Este origen no se puede incrustar aquí.",
-    "iframe_title": "Contenido incrustado"
+    "iframe_title": "Contenido incrustado",
+    "show_as_link": "Mostrar como enlace",
+    "no_preview": "No hay vista previa disponible para este enlace."
   },
   "page_query_block": {
     "loading": "Cargando páginas",

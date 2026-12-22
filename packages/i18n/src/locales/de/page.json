@@ -176,7 +176,9 @@
     "invalid_url_error": "Geben Sie eine gültige http- oder https-URL ein",
     "empty_state": "Noch keine Einbettung hinzugefügt",
     "origin_not_allowed": "Diese Quelle kann hier nicht eingebettet werden.",
-    "iframe_title": "Eingebetteter Inhalt"
+    "iframe_title": "Eingebetteter Inhalt",
+    "show_as_link": "Als Link anzeigen",
+    "no_preview": "Für diesen Link ist keine Vorschau verfügbar."
   },
   "page_query_block": {
     "loading": "Seiten werden geladen",

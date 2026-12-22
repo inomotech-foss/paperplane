@@ -11,13 +11,30 @@ from plane.db.models import FileAsset
 from plane.settings.storage import S3Storage
 from plane.utils.path_validator import sanitize_filename
 
-from .macros import DIAGRAM_PREVIEW_SUFFIX
+from .macros import DIAGRAM_MACROS, DIAGRAM_PREVIEW_SUFFIX
+from .parameters import macro_parameters
 from .resolvers import ResolvedAttachment
 
 # Extensions mimetypes does not know but the editor needs to store.
 EXTRA_MIME_TYPES = {".drawio": "application/xml"}
 
 ATTACHMENT_URL_TEMPLATE = "/api/assets/v2/workspaces/{slug}/projects/{project}/pages/{page}/attachments/{asset}/"
+
+
+def diagram_references(body):
+    """(diagram name, Confluence page id or None) for each draw.io macro in the body.
+
+    The page id is the macro's own ``pageId``: the page holding the files, which
+    is another page when a diagram is included or its page was copied.
+    """
+    soup = BeautifulSoup(body or "", "html.parser")
+    references = []
+    for macro in soup.find_all("ac:structured-macro", attrs={"ac:name": list(DIAGRAM_MACROS)}):
+        parameters = macro_parameters(macro)
+        name = parameters.get("diagramName")
+        if name:
+            references.append((name, parameters.get("pageId") or None))
+    return references
 
 
 def inline_filenames(body):
@@ -37,11 +54,7 @@ def inline_filenames(body):
 
     # A draw.io diagram is a pair: the editable source, which belongs in the
     # attachments tab, and a rendered preview, which does not.
-    for macro in soup.find_all("ac:structured-macro", attrs={"ac:name": "drawio"}):
-        parameter = macro.find("ac:parameter", attrs={"ac:name": "diagramName"})
-        diagram_name = parameter.get_text().strip() if parameter is not None else ""
-        if diagram_name:
-            names.add(diagram_name + DIAGRAM_PREVIEW_SUFFIX)
+    names.update(name + DIAGRAM_PREVIEW_SUFFIX for name, _page_id in diagram_references(body))
 
     return names
 
@@ -67,12 +80,37 @@ class AttachmentUploader:
         inline = inline_filenames(body)
         resolved = {}
 
-        for path in self.backup.attachments(confluence_page_id):
+        paths = self.backup.attachments(confluence_page_id)
+        for path in paths + self._borrowed_diagram_files(paths, body):
             attachment = self._upload(path, confluence_page_id, page, path.name in inline)
             if attachment is not None:
                 resolved[path.name] = attachment
 
         return resolved
+
+    def _borrowed_diagram_files(self, own_paths, body):
+        """Files of diagrams the page shows but another page holds.
+
+        They are stored again under this page, so its diagram can be edited and
+        outlives the other page. The macro names the page; without that, the
+        file name decides, but only if a single page has it.
+        """
+        found = {path.name for path in own_paths}
+        borrowed = []
+        for name, source_page_id in diagram_references(body):
+            pair = {name, name + DIAGRAM_PREVIEW_SUFFIX}
+            if pair & found:
+                continue
+            files = self.backup.attachments(source_page_id) if (source_page_id or "").isdigit() else []
+            files = [path for path in files if path.name in pair]
+            if not files:
+                holders = self.backup.pages_with_attachment(pair)
+                if len(holders) != 1:
+                    continue
+                files = [path for path in self.backup.attachments(holders[0]) if path.name in pair]
+            borrowed.extend(files)
+            found.update(path.name for path in files)
+        return borrowed
 
     def _upload(self, path, confluence_page_id, page, is_inline):
         content_type = self._content_type(path)

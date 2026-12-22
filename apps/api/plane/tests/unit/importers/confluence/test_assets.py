@@ -90,3 +90,50 @@ class TestBackupAttachmentListing:
         backup = self._space(tmp_path, "100", [])
 
         assert backup.attachments("101") == []
+
+    def test_pages_with_an_attachment_are_found_by_name(self, tmp_path):
+        backup = self._space(tmp_path, "100", ["Flow.drawio"])
+        self._space(tmp_path, "200", ["Other.drawio"])
+
+        assert backup.pages_with_attachment({"Flow.drawio"}) == ["100"]
+        assert backup.pages_with_attachment({"Gone.drawio"}) == []
+
+
+@pytest.mark.unit
+class TestBorrowedDiagramFiles:
+    """A copied page or an include shows a diagram whose files stay on another page."""
+
+    def _borrowed(self, tmp_path, files, page_id=None, own=()):
+        for holder, filenames in {**files, "1": own}.items():
+            directory = tmp_path / "confluence" / "IMS" / "attachments" / holder
+            directory.mkdir(parents=True)
+            for filename in filenames:
+                (directory / filename).write_text("x")
+        backup = ConfluenceBackup(tmp_path, "IMS")
+        parameter = f'<ac:parameter ac:name="pageId">{page_id}</ac:parameter>' if page_id else ""
+        body = (
+            '<ac:structured-macro ac:name="inc-drawio">'
+            f'<ac:parameter ac:name="diagramName">Flow.drawio</ac:parameter>{parameter}</ac:structured-macro>'
+        )
+        uploader = AttachmentUploader(None, None, backup, "confluence", storage=object())
+        paths = uploader._borrowed_diagram_files(backup.attachments("1"), body)
+        return [f"{path.parent.name}/{path.name}" for path in paths]
+
+    PAIR = ("Flow.drawio", "Flow.drawio.png")
+
+    def test_the_only_page_with_the_file_provides_it(self, tmp_path):
+        files = {"2": (*self.PAIR, "unrelated.pdf")}
+        assert self._borrowed(tmp_path, files) == ["2/Flow.drawio", "2/Flow.drawio.png"]
+
+    def test_the_page_the_macro_names_wins(self, tmp_path):
+        files = {"2": self.PAIR, "3": self.PAIR}
+        assert self._borrowed(tmp_path, files, page_id="3") == ["3/Flow.drawio", "3/Flow.drawio.png"]
+
+    def test_an_ambiguous_name_is_not_guessed(self, tmp_path):
+        assert self._borrowed(tmp_path, {"2": self.PAIR, "3": self.PAIR}) == []
+
+    def test_the_pages_own_files_are_kept(self, tmp_path):
+        assert self._borrowed(tmp_path, {"2": self.PAIR}, own=self.PAIR) == []
+
+    def test_a_page_id_that_is_not_an_id_is_ignored(self, tmp_path):
+        assert self._borrowed(tmp_path, {"2": self.PAIR, "3": self.PAIR}, page_id="../3") == []

@@ -20,12 +20,12 @@
       </div>
       <!-- Body -->
       <div style="color: #1f2d5c; padding: 30px; border-radius: 4px; background-color: #fcfcfd; max-width: 100%;">
-        <p style="font-size: 1rem; color: #1f2d5c; font-weight: 600"> You were mentioned{% if in_comment %} in a comment{% endif %} </p>
+        <p style="font-size: 1rem; color: #1f2d5c; font-weight: 600"> {{ heading }} </p>
         <p style="font-size: 1rem; font-weight: 500; color: #1f2d5c; line-height: 28px"> on <a style="color: #1f2d5c; text-decoration: none;" target="_blank" href="{{ page.url }}">{{ page.name }}</a> </p>
         <hr style="background-color: #f0f0f3; height: 1px; border: 0; margin-top: 15px; margin-bottom: 15px;" />
         {% for mention in mentions %}
         <div style="background-color: #f7f9ff; border-radius: 8px; border: 1px solid #c1d0ff; padding: 15px 20px; margin-top: 12px; max-width: 100%;">
-          <p style="font-size: 0.85rem; font-weight: 600; color: #121a26; margin-bottom: 6px;"> {{ mention.actor_detail.display_name }} mentioned you </p>
+          <p style="font-size: 0.85rem; font-weight: 600; color: #121a26; margin-bottom: 6px;"> {{ mention.actor_detail.display_name }} {{ action }} </p>
           {% if mention.snippet %}<p style="font-size: 0.9rem; color: #1f2d5c; line-height: 24px; overflow-wrap: break-word; word-wrap: break-word;"> {{ mention.snippet }} </p>{% endif %}
         </div>
         {% endfor %}

@@ -176,7 +176,9 @@
     "invalid_url_error": "Enter a valid http or https URL",
     "empty_state": "No embed added yet",
     "origin_not_allowed": "This origin cannot be embedded here.",
-    "iframe_title": "Embedded content"
+    "iframe_title": "Embedded content",
+    "show_as_link": "Show as link",
+    "no_preview": "No preview is available for this link."
   },
   "page_query_block": {
     "loading": "Loading pages",

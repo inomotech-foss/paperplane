@@ -14,6 +14,8 @@ from rest_framework.test import APIClient
 
 from plane.bgtasks.page_version_task import PAGE_VERSION_RETENTION_LIMIT, track_page_version
 from plane.db.models import (
+    EmailNotificationLog,
+    Notification,
     Page,
     PageApproval,
     PageApprovalEvent,
@@ -23,6 +25,7 @@ from plane.db.models import (
     ProjectMember,
     ProjectPage,
     User,
+    UserNotificationPreference,
     WorkspaceMember,
 )
 from plane.db.models.api import APIToken
@@ -126,6 +129,59 @@ def test_submit_snapshots_the_page_for_review(workspace, project, page, author):
     assert snapshot.owned_by == author
     [event] = PageApprovalEvent.objects.filter(page=page)
     assert (event.action, event.actor, event.version, event.comment) == ("submitted", author, snapshot, "ready")
+
+
+def test_submitting_notifies_the_approvers(workspace, project, page, author, approver):
+    submit(client_for(author), workspace, project, page, comment="please check section 2")
+
+    notification = Notification.objects.get()
+    assert (notification.receiver, notification.triggered_by) == (approver, author)
+    assert (notification.entity_name, notification.entity_identifier) == ("page", page.id)
+    assert notification.sender == "in_app:page:review_requested"
+    assert notification.message_stripped == "please check section 2"
+    log = EmailNotificationLog.objects.get()
+    assert (log.receiver, log.entity_name) == (approver, "page_review")
+
+    inbox = client_for(approver).get(f"/api/workspaces/{workspace.slug}/users/notifications/").json()
+    assert [item["id"] for item in inbox] == [str(notification.id)]
+
+
+def test_only_approvers_who_may_decide_are_notified(workspace, project, page, author, approver):
+    left = add_member(workspace, project, make_user(), MEMBER)
+    PageApprover.objects.create(workspace=workspace, project=project, member=left)
+    ProjectMember.objects.filter(member=left).update(is_active=False)
+    editor = add_member(workspace, project, make_user(), MEMBER)
+    PageApprover.objects.create(workspace=workspace, project=project, member=editor)
+    edit(page, editor, "<p>v2</p>")
+    PageApprover.objects.create(workspace=workspace, project=project, member=author)
+
+    submit(client_for(author), workspace, project, page)
+
+    assert [n.receiver for n in Notification.objects.all()] == [approver]
+
+
+def test_a_private_page_notifies_nobody_who_cannot_open_it(workspace, project, page, author, approver):
+    Page.objects.filter(pk=page.pk).update(access=Page.PRIVATE_ACCESS)
+
+    assert submit(client_for(author), workspace, project, page).status_code == status.HTTP_200_OK
+    assert not Notification.objects.exists()
+
+
+def test_review_emails_follow_the_mention_preference(workspace, project, page, author, approver):
+    UserNotificationPreference.objects.update_or_create(user=approver, defaults={"mention": False})
+
+    submit(client_for(author), workspace, project, page)
+
+    assert Notification.objects.filter(receiver=approver).exists()
+    assert not EmailNotificationLog.objects.exists()
+
+
+def test_a_refused_submission_notifies_nobody(workspace, project, page, author, approver):
+    Page.objects.filter(pk=page.pk).update(archived_at=timezone.now())
+
+    submit(client_for(author), workspace, project, page)
+
+    assert not Notification.objects.exists()
 
 
 def test_approval_puts_the_submitted_snapshot_in_force(workspace, project, page, author, approver):

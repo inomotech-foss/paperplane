@@ -7,6 +7,8 @@
 import { CopyOutline, EditOutline, GlobeOutline, UnlinkOutline } from "@makeplane/propel/icons";
 // components
 import type { LinkViewProps, LinkViews } from "@/components/links";
+// constants
+import { CORE_EXTENSIONS } from "@/constants/extension";
 
 export function LinkPreview({
   viewProps,
@@ -16,6 +18,13 @@ export function LinkPreview({
   switchView: (view: LinkViews) => void;
 }) {
   const { editor, from, to, url } = viewProps;
+
+  const canPreview = editor.isEditable && editor.storage[CORE_EXTENSIONS.EMBED]?.canPreviewLink?.(url);
+
+  const showAsPreview = () => {
+    editor.commands.showLinkAsEmbed(from);
+    viewProps.closeLinkView();
+  };
 
   const removeLink = () => {
     editor.view.dispatch(editor.state.tr.removeMark(from, to, editor.schema.marks.link));
@@ -38,6 +47,15 @@ export function LinkPreview({
         <GlobeOutline width={14} height={14} className="inline-block" />
         <p>{url?.length > 40 ? url.slice(0, 40) + "..." : url}</p>
         <div className="flex gap-2">
+          {canPreview && (
+            <button
+              type="button"
+              onClick={showAsPreview}
+              className="cursor-pointer whitespace-nowrap transition-colors hover:text-primary"
+            >
+              Show as preview
+            </button>
+          )}
           <button onClick={copyLinkToClipboard} className="cursor-pointer transition-colors hover:text-primary">
             <CopyOutline width={14} height={14} className="inline-block" />
           </button>

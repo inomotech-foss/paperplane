@@ -176,7 +176,9 @@
     "invalid_url_error": "請輸入有效的 http 或 https URL",
     "empty_state": "尚未新增任何嵌入內容",
     "origin_not_allowed": "此來源無法在此嵌入。",
-    "iframe_title": "嵌入的內容"
+    "iframe_title": "嵌入的內容",
+    "show_as_link": "顯示為連結",
+    "no_preview": "此連結沒有可用的預覽。"
   },
   "page_query_block": {
     "loading": "正在載入頁面",

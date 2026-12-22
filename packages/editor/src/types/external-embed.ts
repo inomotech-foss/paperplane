@@ -7,8 +7,12 @@ export type TEmbedRenderProps = {
   url: string | null;
   width: string | null;
   height: string | null;
+  /** The text of the link this embed was made from. */
+  title: string | null;
   /** Absent when the editor is read only. */
   onUrlChange?: (url: string) => void;
+  /** Turns the embed back into a link. Absent when the editor is read only. */
+  onShowAsLink?: () => void;
 };
 
 /**
@@ -18,4 +22,6 @@ export type TEmbedRenderProps = {
  */
 export type TEmbedHandler = {
   renderComponent: (props: TEmbedRenderProps) => React.ReactNode;
+  /** Whether a link to this URL can be switched to a preview. */
+  canPreviewLink?: (url: string) => boolean;
 };
