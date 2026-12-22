@@ -321,13 +321,13 @@ def filter_properties_by_issue_type(queryset, raw_issue_type):
     if not raw_issue_type:
         return queryset, None
     if str(raw_issue_type).strip().lower() in ("null", "none"):
-        return queryset.filter(issue_type__isnull=True), None
+        return queryset.filter(IssueProperty.unscoped()), None
     try:
         issue_type_id = uuid.UUID(str(raw_issue_type))
     except ValueError:
         return queryset, f"Invalid issue_type id '{raw_issue_type}'"
     return (
-        queryset.filter(Q(issue_type_id=issue_type_id) | Q(issue_type__isnull=True)),
+        queryset.filter(IssueProperty.of_issue_type(issue_type_id) | IssueProperty.unscoped()),
         None,
     )
 

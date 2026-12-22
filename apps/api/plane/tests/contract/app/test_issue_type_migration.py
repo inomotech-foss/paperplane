@@ -712,3 +712,35 @@ class TestTypeChangeOnUpdate:
         assert [(row.field, row.old_value, row.new_value, row.new_identifier) for row in recorded] == [
             ("type", "Story", "Bug", types["Bug"].id)
         ]
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestPropertiesOfSeveralTypes:
+    """A property both types have keeps its values when a work item changes between them."""
+
+    @pytest.fixture
+    def shared(self, story, types, story_properties):
+        story_properties["size"].set_issue_types([types["Story"], types["Bug"]])
+        IssuePropertyValue.objects.filter(issue=story).exclude(property=story_properties["size"]).delete(soft=False)
+        return story_properties["size"]
+
+    def test_a_plain_type_change_goes_through(self, session_client, workspace, sales, types, story, shared):
+        url = f"/api/workspaces/{workspace.slug}/projects/{sales.id}/issues/{story.id}/"
+
+        rejected = session_client.patch(url, {"type_id": str(types["Task"].id)}, format="json")
+        accepted = session_client.patch(url, {"type_id": str(types["Bug"].id)}, format="json")
+
+        assert rejected.status_code == status.HTTP_400_BAD_REQUEST
+        assert accepted.status_code == status.HTTP_204_NO_CONTENT
+        assert values_of(story) == {("size", "XL")}
+
+    def test_the_migration_asks_for_no_decision(self, session_client, workspace, sales, types, story, shared):
+        body = {"scope": {"project": str(sales.id)}, "replacement_type_id": str(types["Bug"].id)}
+
+        response = migrate(session_client, workspace, sales, types["Story"], body)
+
+        assert response.status_code == status.HTTP_200_OK
+        story.refresh_from_db()
+        assert story.type_id == types["Bug"].id
+        assert values_of(story) == {("size", "XL")}

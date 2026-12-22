@@ -7,6 +7,7 @@ import type { TTypeMigrationProperty } from "@/services/issue/issue-type-migrati
 import {
   describeSingleValue,
   getCompatibleTargets,
+  getLostProperties,
   getUnmatchedOptions,
   isMappingComplete,
   toPropertyMapping,
@@ -26,7 +27,7 @@ const makeProperty = (id: string, fields: Partial<TIssueCustomProperty>): TIssue
   options: [],
   project: "p1",
   workspace: "ws",
-  issue_type: "bug",
+  issue_types: ["bug"],
   derivation: "NONE",
   derivation_config: {},
   ...fields,
@@ -61,8 +62,8 @@ const getProperty = (id: string) => (id === "severity" ? severity : null);
 
 describe("getCompatibleTargets", () => {
   it("offers properties of the new type or of every type with the same kind", () => {
-    const shared = makeProperty("shared", { issue_type: null });
-    const otherType = makeProperty("other", { issue_type: "task" });
+    const shared = makeProperty("shared", { issue_types: [] });
+    const otherType = makeProperty("other", { issue_types: ["task"] });
     const multi = makeProperty("multi", { is_multi: true });
     const text = makeProperty("text", { property_type: "TEXT" });
     const computed = makeProperty("computed", { derivation: "ROLLUP" });
@@ -71,6 +72,17 @@ describe("getCompatibleTargets", () => {
     const targets = getCompatibleTargets(level, [severity, shared, otherType, multi, text, computed, elsewhere], "bug");
 
     expect(targets.map((target) => target.id)).toEqual(["severity", "shared"]);
+  });
+});
+
+describe("getLostProperties", () => {
+  it("leaves out the properties the new type has too", () => {
+    const shared = makeProperty("level", { issue_types: ["story", "bug"] });
+    const storyOnly = makeProperty("level", { issue_types: ["story"] });
+
+    expect(getLostProperties([level], "bug", () => shared)).toEqual([]);
+    expect(getLostProperties([level], "bug", () => storyOnly)).toEqual([level]);
+    expect(getLostProperties([level], "bug", () => null)).toEqual([level]);
   });
 });
 

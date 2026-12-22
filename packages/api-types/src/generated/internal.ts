@@ -8390,6 +8390,7 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             readonly options: components["schemas"]["IssuePropertyOption"][];
+            issue_types: string[];
             /** Format: date-time */
             readonly created_at: string;
             /**
@@ -8426,13 +8427,14 @@ export interface components {
             readonly workspace: string;
             /**
              * Format: uuid
-             * @description The work item type this property is scoped to. NULL means the property applies to every work item type in the project.
+             * @description The work item type this property is scoped to, the first one if there are several. NULL means the property applies to every work item type in the project.
              */
             issue_type: string | null;
         };
         IssuePropertyCreateRequest: {
             /** @description Only for option properties */
             options?: components["schemas"]["IssuePropertyOptionRequest"][];
+            issue_types?: string[];
             name: string;
             display_name?: string;
             property_type?: components["schemas"]["PropertyType7edEnum"];
@@ -8449,7 +8451,7 @@ export interface components {
             derivation_config?: unknown;
             /**
              * Format: uuid
-             * @description The work item type this property is scoped to. NULL means the property applies to every work item type in the project.
+             * @description The work item type this property is scoped to, the first one if there are several. NULL means the property applies to every work item type in the project.
              */
             issue_type?: string | null;
         };
@@ -10991,6 +10993,7 @@ export interface components {
             external_id?: string | null;
         };
         PatchedIssuePropertyRequest: {
+            issue_types?: string[];
             name?: string;
             display_name?: string;
             property_type?: components["schemas"]["PropertyType7edEnum"];
@@ -11007,7 +11010,7 @@ export interface components {
             derivation_config?: unknown;
             /**
              * Format: uuid
-             * @description The work item type this property is scoped to. NULL means the property applies to every work item type in the project.
+             * @description The work item type this property is scoped to, the first one if there are several. NULL means the property applies to every work item type in the project.
              */
             issue_type?: string | null;
         };

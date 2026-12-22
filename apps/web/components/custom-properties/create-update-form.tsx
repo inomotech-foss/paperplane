@@ -11,20 +11,14 @@ import { useParams } from "next/navigation";
 import { useTranslation } from "@plane/i18n";
 import { Button } from "@makeplane/propel/components/button";
 import { Input, InputGroup } from "@makeplane/propel/components/input";
-import { Logo } from "@plane/blocks/emoji-icon-picker";
 import { Select } from "@plane/blocks/select";
 import { setToast } from "@plane/blocks/toast";
-import type {
-  TIssueCustomProperty,
-  TIssueCustomPropertyTableColumn,
-  TIssueCustomPropertyType,
-  TLogoProps,
-} from "@plane/types";
+import type { TIssueCustomProperty, TIssueCustomPropertyTableColumn, TIssueCustomPropertyType } from "@plane/types";
 import { isOneOf, ISSUE_CUSTOM_PROPERTY_TYPES, readField } from "@plane/types";
 // local imports
 import { CustomPropertyIcon } from "@/components/issues/issue-detail/custom-properties/property-icon";
-import { useIssueTypes } from "@/hooks/store/use-issue-types";
 import { DerivationSettings } from "./derivation-settings";
+import { IssueTypesSelect } from "./issue-types-select";
 import { TableColumnsEditor, useTableColumnsDraft } from "./table-columns";
 import { useDerivationDraft } from "./use-derivation-draft";
 import { getApiErrorBody, getApiErrorMessage } from "@/helpers/error.helper";
@@ -34,8 +28,6 @@ export type TCustomPropertyOperationsCallbacks = {
   createProperty: (data: TPropertyCreateBody) => Promise<TIssueCustomProperty>;
   updateProperty: (propertyId: string, data: TPropertyUpdateBody) => Promise<TIssueCustomProperty>;
 };
-
-type TIssueTypeOption = { id: string; name: string; logo_props?: TLogoProps };
 
 type TCreateUpdateCustomPropertyFormProps = {
   propertyToUpdate?: TIssueCustomProperty;
@@ -72,22 +64,13 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
   const { projectId } = useParams();
   // i18n
   const { t } = useTranslation();
-  // store hooks
-  const { getActiveProjectIssueTypes, getIssueTypeById } = useIssueTypes();
   // states
   const [displayName, setDisplayName] = useState(propertyToUpdate?.display_name ?? "");
   const [propertyType, setPropertyType] = useState<TIssueCustomPropertyType>(propertyToUpdate?.property_type ?? "TEXT");
-  const [issueType, setIssueType] = useState<string | null>(propertyToUpdate?.issue_type ?? null);
+  const [issueTypeIds, setIssueTypeIds] = useState<string[]>(propertyToUpdate?.issue_types ?? []);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const table = useTableColumnsDraft(propertyToUpdate);
   // derived values
-  const issueTypes = getActiveProjectIssueTypes(projectId?.toString()) ?? [];
-  const selectedIssueType = getIssueTypeById(issueType);
-  // "" stands for "applies to all types" (a null issue_type)
-  const issueTypeOptions: TIssueTypeOption[] = [
-    { id: "", name: t("work_item_custom_properties.settings.applies_to_all_types") },
-    ...issueTypes.map((type) => ({ id: type.id, name: type.name, logo_props: type.logo_props })),
-  ];
   const draft = useDerivationDraft(projectId?.toString(), propertyToUpdate);
 
   const isUpdating = !!propertyToUpdate;
@@ -105,7 +88,7 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
       if (isUpdating)
         await operationsCallbacks.updateProperty(propertyToUpdate.id, {
           display_name: trimmedName,
-          issue_type: issueType,
+          issue_types: issueTypeIds,
           ...source,
         });
       else
@@ -115,7 +98,7 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
           property_type: resolved.type,
           relation_type: resolved.relationType,
           is_multi: resolved.isMulti,
-          issue_type: issueType,
+          issue_types: issueTypeIds,
           ...source,
         });
       onClose();
@@ -189,28 +172,7 @@ export const CreateUpdateCustomPropertyForm = observer(function CreateUpdateCust
             />
           </InputGroup>
         </div>
-        {issueTypes.length > 0 && (
-          <Select<TIssueTypeOption>
-            getValues={() => issueTypeOptions}
-            value={issueTypeOptions.find((option) => option.id === (issueType ?? "")) ?? null}
-            onChange={(value) => setIssueType(value || null)}
-            getOptionValue={(option) => option.id}
-            getOptionLabel={(option) => option.name}
-            getOptionIcon={(option) => (option.logo_props ? <Logo logo={option.logo_props} size={14} /> : undefined)}
-            showSearch={false}
-            pinSelected={false}
-          >
-            <Select.Trigger
-              variant="select-md"
-              className="w-auto"
-              prependIcon={selectedIssueType ? <Logo logo={selectedIssueType.logo_props} size={14} /> : undefined}
-            >
-              <span className="min-w-0 grow truncate text-left whitespace-nowrap">
-                {selectedIssueType?.name ?? t("work_item_custom_properties.settings.applies_to_all_types")}
-              </span>
-            </Select.Trigger>
-          </Select>
-        )}
+        <IssueTypesSelect projectId={projectId?.toString()} value={issueTypeIds} onChange={setIssueTypeIds} />
         <Button variant="secondary" onClick={onClose} size="xs" stretch="auto" label={t("common.cancel")} />
         <Button
           variant="primary"

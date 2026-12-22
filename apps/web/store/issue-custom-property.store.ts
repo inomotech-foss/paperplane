@@ -14,6 +14,7 @@ import type {
   TIssueCustomPropertyValue,
   TIssueCustomPropertyValueMap,
 } from "@plane/types";
+import { propertyAppliesToType } from "@plane/types";
 // services
 import { IssueCustomPropertyService, IssueService } from "@/services/issue";
 import type {
@@ -152,14 +153,12 @@ export class IssueCustomPropertyStore implements IIssueCustomPropertyStore {
 
   /**
    * Returns the active custom properties of a project that apply to the given
-   * work item type: unscoped properties (`issue_type == null`) plus properties
+   * work item type: unscoped properties (no `issue_types`) plus properties
    * scoped to that type.
    */
   getActiveProjectPropertiesForType = computedFn(
     (projectId: string | undefined | null, issueTypeId: string | undefined | null) =>
-      this.getActiveProjectProperties(projectId).filter(
-        (property) => property.issue_type == null || property.issue_type === issueTypeId
-      )
+      this.getActiveProjectProperties(projectId).filter((property) => propertyAppliesToType(property, issueTypeId))
   );
 
   getPropertyById = computedFn(

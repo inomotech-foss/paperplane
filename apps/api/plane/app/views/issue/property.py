@@ -71,8 +71,8 @@ class IssuePropertyViewSet(BaseViewSet):
                 project__project_projectmember__is_active=True,
             )
             .select_related("project")
-            .select_related("workspace")
-            .prefetch_related("options")
+            .select_related("workspace", "issue_type")
+            .prefetch_related("options", "other_issue_types")
             .distinct()
             .order_by("sort_order")
         )
@@ -89,7 +89,7 @@ class IssuePropertyViewSet(BaseViewSet):
         """
         queryset = self.get_queryset()
         if str(request.GET.get("unscoped", "")).lower() == "true":
-            queryset = queryset.filter(issue_type__isnull=True)
+            queryset = queryset.filter(IssueProperty.unscoped())
         else:
             queryset, error = filter_properties_by_issue_type(queryset, request.GET.get("issue_type"))
             if error is not None:

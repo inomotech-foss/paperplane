@@ -656,3 +656,75 @@ class TestIssuePropertyTypeScopingApp(IssuePropertyAppUrls):
         response = session_client.get(url, {"unscoped": "true"})
         assert response.status_code == status.HTTP_200_OK
         assert len(response.data) == 3
+
+    def test_a_property_can_have_several_types(self, session_client, workspace, project, bug_type, story_type):
+        task_type = IssueType.objects.create(workspace=workspace, name="Task")
+        ProjectIssueType.objects.create(project=project, issue_type=task_type, workspace=workspace)
+        url = self.properties_url(workspace.slug, project.id)
+        both = [str(bug_type.id), str(story_type.id)]
+
+        response = session_client.post(
+            url, {"name": "Severity", "property_type": "TEXT", "issue_types": both}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED
+        assert [str(pk) for pk in response.data["issue_types"]] == both
+        assert str(response.data["issue_type"]) == both[0]
+        for issue_type, count in ((bug_type, 1), (story_type, 1), (task_type, 0)):
+            assert len(session_client.get(url, {"issue_type": str(issue_type.id)}).data) == count
+        assert session_client.get(url, {"unscoped": "true"}).data == []
+
+    def test_changing_the_types_keeps_the_values(
+        self, session_client, workspace, project, issue, number_property, bug_type, story_type
+    ):
+        IssuePropertyValue.objects.create(
+            workspace=workspace, project=project, issue=issue, property=number_property, value_number=5
+        )
+        url = self.properties_url(workspace.slug, project.id, number_property.id)
+
+        for issue_types in ([str(bug_type.id), str(story_type.id)], [str(story_type.id)], []):
+            response = session_client.patch(url, {"issue_types": issue_types}, format="json")
+            assert response.status_code == status.HTTP_200_OK
+            assert [str(pk) for pk in response.data["issue_types"]] == issue_types
+            assert IssuePropertyValue.objects.filter(property=number_property).count() == 1
+
+    def test_a_client_that_only_knows_one_type(
+        self, session_client, workspace, project, number_property, bug_type, story_type
+    ):
+        number_property.set_issue_types([bug_type, story_type])
+        url = self.properties_url(workspace.slug, project.id, number_property.id)
+
+        # sending the first type back unchanged keeps the others
+        response = session_client.patch(url, {"display_name": "New", "issue_type": str(bug_type.id)}, format="json")
+        assert response.data["issue_types"] == [bug_type.id, story_type.id]
+
+        response = session_client.patch(url, {"issue_type": str(story_type.id)}, format="json")
+        assert response.data["issue_types"] == [story_type.id]
+
+        response = session_client.patch(url, {"issue_type": None}, format="json")
+        assert response.data["issue_types"] == []
+
+    def test_one_foreign_type_among_several_is_rejected(
+        self, session_client, workspace, project, number_property, bug_type
+    ):
+        unrelated_type = IssueType.objects.create(workspace=workspace, name="Unrelated")
+
+        response = session_client.patch(
+            self.properties_url(workspace.slug, project.id, number_property.id),
+            {"issue_types": [str(bug_type.id), str(unrelated_type.id)]},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_deleting_the_first_type_leaves_the_others(self, workspace, project, number_property, bug_type, story_type):
+        number_property.set_issue_types([bug_type, story_type])
+
+        IssueType.objects.get(pk=bug_type.pk).delete()
+
+        prop = IssueProperty.objects.get(pk=number_property.pk)
+        # the cascade empties `issue_type`, or leaves it for the worker to do
+        prop.issue_type = None
+        prop.save()
+        assert prop.issue_types == [story_type]
+        assert not IssueProperty.objects.filter(IssueProperty.unscoped(), pk=prop.pk).exists()

@@ -29,7 +29,7 @@ const property = (fields: Partial<TIssueCustomProperty>): TIssueCustomProperty =
   options: [],
   project: "project",
   workspace: "workspace",
-  issue_type: null,
+  issue_types: [],
   derivation: "NONE",
   derivation_config: {},
   ...fields,
@@ -37,21 +37,23 @@ const property = (fields: Partial<TIssueCustomProperty>): TIssueCustomProperty =
 
 describe("sub-work item table", () => {
   it("shows the fields of the children's types, not the shared ones", () => {
-    const quantity = property({ id: "qty", issue_type: "line" });
-    const price = property({ id: "price", issue_type: "line" });
+    const quantity = property({ id: "qty", issue_types: ["line"] });
+    const price = property({ id: "price", issue_types: ["line"] });
     const customer = property({ id: "customer" });
-    const poNumber = property({ id: "po", issue_type: "invoice" });
-    const rows = property({ id: "rows", issue_type: "line", property_type: "TABLE" });
+    const note = property({ id: "note", issue_types: ["invoice", "line"] });
+    const poNumber = property({ id: "po", issue_types: ["invoice"] });
+    const rows = property({ id: "rows", issue_types: ["line"], property_type: "TABLE" });
 
-    expect(getSubWorkItemColumns([quantity, customer, poNumber, price, rows], ["line", null, "line"])).toEqual([
+    expect(getSubWorkItemColumns([quantity, customer, note, poNumber, price, rows], ["line", null, "line"])).toEqual([
       quantity,
+      note,
       price,
     ]);
     expect(getSubWorkItemColumns([quantity], [undefined])).toEqual([]);
   });
 
   it("puts only children of types with fields in the table", () => {
-    const quantity = property({ id: "qty", issue_type: "line" });
+    const quantity = property({ id: "qty", issue_types: ["line"] });
     expect(getTableTypeIds([quantity])).toEqual(new Set(["line"]));
     expect(getTableTypeIds([])).toEqual(new Set());
   });
@@ -76,11 +78,16 @@ describe("sub-work item table", () => {
     expect(sumNumbers([null, undefined])).toBeUndefined();
   });
 
-  it("shows a table for children with fields, unless the list is picked", () => {
-    expect(showsSubWorkItemTable(undefined, 3)).toBe(true);
-    expect(showsSubWorkItemTable(undefined, 0)).toBe(false);
-    expect(showsSubWorkItemTable(EIssueLayoutTypes.LIST, 3)).toBe(false);
-    expect(showsSubWorkItemTable(EIssueLayoutTypes.SPREADSHEET, 3)).toBe(true);
-    expect(showsSubWorkItemTable(EIssueLayoutTypes.SPREADSHEET, 0)).toBe(false);
+  it("shows a table for line items only, unless the person picks a layout", () => {
+    const amount = property({ id: "amount", issue_types: ["quote"] });
+    const net = property({ id: "net", issue_types: ["quote"], derivation: "ROLLUP" });
+    const total = property({ id: "total", issue_types: ["line"], derivation: "FORMULA" });
+
+    expect(showsSubWorkItemTable(undefined, [amount, total])).toBe(true);
+    expect(showsSubWorkItemTable(undefined, [amount, net])).toBe(false);
+    expect(showsSubWorkItemTable(undefined, [])).toBe(false);
+    expect(showsSubWorkItemTable(EIssueLayoutTypes.LIST, [total])).toBe(false);
+    expect(showsSubWorkItemTable(EIssueLayoutTypes.SPREADSHEET, [amount])).toBe(true);
+    expect(showsSubWorkItemTable(EIssueLayoutTypes.SPREADSHEET, [])).toBe(false);
   });
 });

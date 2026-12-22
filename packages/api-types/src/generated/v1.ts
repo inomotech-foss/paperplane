@@ -3300,11 +3300,16 @@ export interface components {
          *     Includes the nested read-only list of options. On create, options for
          *     OPTION properties can be supplied inline through the
          *     `options` field handled by the view.
+         *
+         *     `issue_types` lists the work item types the property is scoped to; empty
+         *     means every type. `issue_type` is the first of them. Setting `issue_type`
+         *     to another type scopes the property to that type alone.
          */
         IssueProperty: {
             /** Format: uuid */
             readonly id?: string;
             readonly options?: components["schemas"]["IssuePropertyOption"][];
+            issue_types?: string[];
             /** Format: date-time */
             readonly created_at?: string;
             /**
@@ -3341,7 +3346,7 @@ export interface components {
             readonly workspace?: string;
             /**
              * Format: uuid
-             * @description The work item type this property is scoped to. NULL means the property applies to every work item type in the project.
+             * @description The work item type this property is scoped to, the first one if there are several. NULL means the property applies to every work item type in the project.
              */
             issue_type?: string | null;
         };
@@ -3409,8 +3414,13 @@ export interface components {
          *     Includes the nested read-only list of options. On create, options for
          *     OPTION properties can be supplied inline through the
          *     `options` field handled by the view.
+         *
+         *     `issue_types` lists the work item types the property is scoped to; empty
+         *     means every type. `issue_type` is the first of them. Setting `issue_type`
+         *     to another type scopes the property to that type alone.
          */
         IssuePropertyRequest: {
+            issue_types?: string[];
             name: string;
             display_name?: string;
             property_type?: components["schemas"]["PropertyTypeEnum"];
@@ -3427,7 +3437,7 @@ export interface components {
             derivation_config?: unknown;
             /**
              * Format: uuid
-             * @description The work item type this property is scoped to. NULL means the property applies to every work item type in the project.
+             * @description The work item type this property is scoped to, the first one if there are several. NULL means the property applies to every work item type in the project.
              */
             issue_type?: string | null;
         };
@@ -5120,8 +5130,13 @@ export interface components {
          *     Includes the nested read-only list of options. On create, options for
          *     OPTION properties can be supplied inline through the
          *     `options` field handled by the view.
+         *
+         *     `issue_types` lists the work item types the property is scoped to; empty
+         *     means every type. `issue_type` is the first of them. Setting `issue_type`
+         *     to another type scopes the property to that type alone.
          */
         PatchedIssuePropertyRequest: {
+            issue_types?: string[];
             name?: string;
             display_name?: string;
             property_type?: components["schemas"]["PropertyTypeEnum"];
@@ -5138,7 +5153,7 @@ export interface components {
             derivation_config?: unknown;
             /**
              * Format: uuid
-             * @description The work item type this property is scoped to. NULL means the property applies to every work item type in the project.
+             * @description The work item type this property is scoped to, the first one if there are several. NULL means the property applies to every work item type in the project.
              */
             issue_type?: string | null;
         };

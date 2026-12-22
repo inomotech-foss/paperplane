@@ -18,7 +18,7 @@ export const getSubWorkItemColumns = (
 ): TIssueCustomProperty[] => {
   const typeIds = new Set([...childTypeIds].filter((typeId): typeId is string => !!typeId));
   return properties.filter(
-    (property) => !!property.issue_type && typeIds.has(property.issue_type) && property.property_type !== "TABLE"
+    (property) => property.issue_types.some((typeId) => typeIds.has(typeId)) && property.property_type !== "TABLE"
   );
 };
 
@@ -38,7 +38,7 @@ export const getSummedColumnIds = (properties: TIssueCustomProperty[]): Set<stri
 
 /** The types among the children that have fields of their own: their children are the table's rows. */
 export const getTableTypeIds = (columns: TIssueCustomProperty[]): Set<string> =>
-  new Set(columns.flatMap((property) => (property.issue_type ? [property.issue_type] : [])));
+  new Set(columns.flatMap((property) => property.issue_types));
 
 /** The sum of a number column over the rows, or undefined when no row has a value. */
 export const sumNumbers = (values: (TIssueCustomPropertyValue | undefined)[]): number | undefined => {
@@ -54,8 +54,11 @@ export const sumNumbers = (values: (TIssueCustomPropertyValue | undefined)[]): n
 };
 
 /**
- * Whether the children show as a table. A layout picked by the person wins; otherwise
- * children with fields of their own (line items) show as a table, the rest as a list.
+ * Whether the children show as a table. A layout picked by the person wins; otherwise only
+ * line items do: children with a calculated field, such as a total of quantity times price.
+ * Other children (the quotes of a deal) can have many fields, so they start as a list.
  */
-export const showsSubWorkItemTable = (layout: EIssueLayoutTypes | undefined, columnCount: number) =>
-  layout === undefined ? columnCount > 0 : layout === EIssueLayoutTypes.SPREADSHEET && columnCount > 0;
+export const showsSubWorkItemTable = (layout: EIssueLayoutTypes | undefined, columns: TIssueCustomProperty[]) =>
+  layout === undefined
+    ? columns.some((property) => property.derivation === "FORMULA")
+    : layout === EIssueLayoutTypes.SPREADSHEET && columns.length > 0;

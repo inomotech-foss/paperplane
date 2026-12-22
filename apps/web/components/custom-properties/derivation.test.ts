@@ -25,7 +25,7 @@ const property = (fields: Partial<TIssueCustomProperty>): TIssueCustomProperty =
   options: [],
   project: "project",
   workspace: "workspace",
-  issue_type: null,
+  issue_types: [],
   derivation: "NONE",
   derivation_config: {},
   ...fields,
