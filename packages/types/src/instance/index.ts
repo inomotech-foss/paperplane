@@ -9,6 +9,7 @@ export * from "./auth";
 export * from "./auth-ee";
 export * from "./base";
 export * from "./email";
+export * from "./embed";
 export * from "./image";
 export * from "./ms365";
 export * from "./oauth-application";

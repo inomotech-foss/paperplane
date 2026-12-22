@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { BrainCog, DatabaseZap, Gauge, Headset, Plug, Users } from "lucide-react";
+import { BrainCog, DatabaseZap, Frame, Gauge, Headset, Plug, Users } from "lucide-react";
 // plane imports
 import { ImageOutline, LockOutline, MailOutline, SettingsOutline, WorkspaceOutline } from "@makeplane/propel/icons";
 // types
@@ -20,6 +20,7 @@ export type TCoreSidebarMenuKey =
   | "authentication"
   | "ai"
   | "image"
+  | "embeds"
   | "rate-limits"
   | "oauth-applications";
 
@@ -77,6 +78,12 @@ export const coreSidebarMenuLinks: Record<TCoreSidebarMenuKey, TSidebarMenuItem>
     name: "Images in Plane",
     description: "Allow third-party image libraries.",
     href: `/image/`,
+  },
+  embeds: {
+    Icon: Frame,
+    name: "Embeds",
+    description: "Choose which sites pages can show previews from.",
+    href: `/embeds/`,
   },
   "rate-limits": {
     Icon: Gauge,

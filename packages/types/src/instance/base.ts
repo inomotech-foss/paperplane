@@ -8,6 +8,7 @@ import type { IUserLite } from "../users";
 import type {
   TInstanceAIConfigurationKeys,
   TInstanceEmailConfigurationKeys,
+  TInstanceEmbedConfigurationKeys,
   TInstanceImageConfigurationKeys,
   TInstanceMs365ConfigurationKeys,
   TInstanceAuthenticationKeys,
@@ -88,6 +89,7 @@ export interface IInstanceAdmin {
 export type TInstanceConfigurationKeys =
   | TInstanceAIConfigurationKeys
   | TInstanceEmailConfigurationKeys
+  | TInstanceEmbedConfigurationKeys
   | TInstanceImageConfigurationKeys
   | TInstanceMs365ConfigurationKeys
   | TInstanceAuthenticationKeys
