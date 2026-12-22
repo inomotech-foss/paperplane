@@ -8,6 +8,7 @@ import type { Editor, Range } from "@tiptap/core";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // extensions
+import { MERMAID_LANGUAGE, MERMAID_TEMPLATE } from "@/extensions/code/mermaid/render";
 import { replaceCodeWithText } from "@/extensions/code/utils/replace-code-block-with-text";
 import type { InsertImageComponentProps } from "@/extensions/custom-image/types";
 // helpers
@@ -62,6 +63,16 @@ export const toggleUnderline = (editor: Editor, range?: Range) => {
   if (range) editor.chain().focus().deleteRange(range).toggleUnderline().run();
   else editor.chain().focus().toggleUnderline().run();
 };
+
+/** Inserts an example diagram and leaves the cursor in its source. */
+export const insertMermaidDiagram = (editor: Editor, range: Range) =>
+  editor
+    .chain()
+    .focus()
+    .deleteRange(range)
+    .setCodeBlock({ language: MERMAID_LANGUAGE })
+    .insertContent({ type: "text", text: MERMAID_TEMPLATE })
+    .run();
 
 export const toggleCodeBlock = (editor: Editor, range?: Range) => {
   try {

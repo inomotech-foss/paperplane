@@ -79,6 +79,7 @@ export type TEditorCommands =
   | "toc"
   | "child-pages"
   | "diagram"
+  | "mermaid"
   | "page-attachments"
   | "columns"
   | "embed"

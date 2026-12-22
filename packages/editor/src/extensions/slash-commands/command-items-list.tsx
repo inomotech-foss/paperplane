@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { Sigma, Smile } from "lucide-react";
+import { GitFork, Sigma, Smile } from "lucide-react";
 import {
   ChatOutline,
   CodeOutline,
@@ -37,6 +37,7 @@ import {
   toggleBackgroundColor,
   insertImage,
   insertCallout,
+  insertMermaidDiagram,
   setText,
   openEmojiPicker,
 } from "@/helpers/editor-commands";
@@ -178,6 +179,15 @@ export const getSlashCommandFilteredSections =
             searchTerms: ["codeblock"],
             icon: <CodeOutline className="size-3.5" />,
             command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
+          },
+          {
+            commandKey: "mermaid",
+            key: "mermaid",
+            title: "Mermaid diagram",
+            description: "Write a diagram as text. Boxes can link to pages.",
+            searchTerms: ["mermaid", "diagram", "flowchart", "process", "sequence", "gantt", "chart"],
+            icon: <GitFork className="size-3.5" />,
+            command: ({ editor, range }) => insertMermaidDiagram(editor, range),
           },
           {
             commandKey: "callout",
