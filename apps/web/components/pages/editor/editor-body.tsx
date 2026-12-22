@@ -27,12 +27,13 @@ import type {
 import { useTranslation } from "@plane/i18n";
 import type { TSearchEntityRequestPayload, TSearchResponse, TWebhookConnectionQueryParams } from "@plane/types";
 import { ERowVariant, Row } from "@plane/blocks/layout";
-import { cn, generateRandomColor, hslToHex } from "@plane/utils";
+import { cn, generateRandomColor, getSharePointEmbedUrl, hslToHex } from "@plane/utils";
 // components
 import { useWritingAssistant } from "@/components/editor/ai/use-writing-assistant";
 import { EditorMentionsRoot } from "@/components/editor/embeds/mentions";
 // hooks
 import { useEditorMention } from "@/hooks/editor";
+import { useInstance } from "@/hooks/store/use-instance";
 import { useMember } from "@/hooks/store/use-member";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUser } from "@/hooks/store/user";
@@ -56,7 +57,7 @@ import { PageAttachmentsBlock } from "./attachments-block";
 import { PageChildPagesBlock } from "./child-pages-block";
 import { PageQueryBlock } from "./query-block";
 import { PageDiagramEditor } from "./diagram-editor";
-import { PageEmbedBlock } from "./embed-block";
+import { isOriginAllowed, PageEmbedBlock } from "./embed-block";
 import { PageEditorHeaderRoot } from "./header";
 import { PageContentBrowser } from "./summary";
 import { PageWorkItemEmbedBlock } from "./work-item-embed-block";
@@ -141,6 +142,7 @@ export const PageEditorBody = observer(function PageEditorBody(props: Props) {
   // refs
   const titleEditorRef = useRef<EditorTitleRefApi>(null);
   // store hooks
+  const { config: instanceConfig } = useInstance();
   const { data: currentUser } = useUser();
   const { getWorkspaceBySlug } = useWorkspace();
   const { getUserDetails } = useMember();
@@ -217,12 +219,17 @@ export const PageEditorBody = observer(function PageEditorBody(props: Props) {
     }),
     [page]
   );
+  const embedOrigins = instanceConfig?.external_embed_allowed_origins;
   const embedHandler = useMemo(
     () => ({
       // oxlint-disable-next-line no-shadow
       renderComponent: (props: TEmbedRenderProps) => <PageEmbedBlock {...props} />,
+      canPreviewLink: (url: string) => {
+        const viewerUrl = getSharePointEmbedUrl(url);
+        return viewerUrl !== undefined && isOriginAllowed(new URL(viewerUrl).origin, embedOrigins);
+      },
     }),
-    []
+    [embedOrigins]
   );
   // A page can embed a work item from another project, so the node's own scope
   // wins and the page's scope only fills in what the node left out.

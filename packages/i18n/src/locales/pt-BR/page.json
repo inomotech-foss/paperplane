@@ -176,7 +176,9 @@
     "invalid_url_error": "Insira uma URL http ou https válida",
     "empty_state": "Nenhum conteúdo incorporado ainda",
     "origin_not_allowed": "Esta origem não pode ser incorporada aqui.",
-    "iframe_title": "Conteúdo incorporado"
+    "iframe_title": "Conteúdo incorporado",
+    "show_as_link": "Mostrar como link",
+    "no_preview": "Nenhuma pré-visualização disponível para este link."
   },
   "page_query_block": {
     "loading": "Carregando páginas",

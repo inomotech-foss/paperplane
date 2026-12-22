@@ -176,7 +176,9 @@
     "invalid_url_error": "유효한 http 또는 https URL을 입력해 주세요",
     "empty_state": "아직 추가된 임베드가 없습니다",
     "origin_not_allowed": "이 출처는 여기에 임베드할 수 없습니다.",
-    "iframe_title": "임베드된 콘텐츠"
+    "iframe_title": "임베드된 콘텐츠",
+    "show_as_link": "링크로 표시",
+    "no_preview": "이 링크는 미리 볼 수 없습니다."
   },
   "page_query_block": {
     "loading": "페이지를 불러오는 중입니다",

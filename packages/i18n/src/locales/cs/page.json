@@ -176,7 +176,9 @@
     "invalid_url_error": "Zadejte platnou adresu URL http nebo https",
     "empty_state": "Zatím nebyl vložen žádný obsah",
     "origin_not_allowed": "Tento zdroj nelze zde vložit.",
-    "iframe_title": "Vložený obsah"
+    "iframe_title": "Vložený obsah",
+    "show_as_link": "Zobrazit jako odkaz",
+    "no_preview": "Pro tento odkaz není k dispozici náhled."
   },
   "page_query_block": {
     "loading": "Načítání stránek",

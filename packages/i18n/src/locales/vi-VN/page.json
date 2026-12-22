@@ -176,7 +176,9 @@
     "invalid_url_error": "Nhập một URL http hoặc https hợp lệ",
     "empty_state": "Chưa có nội dung nhúng nào",
     "origin_not_allowed": "Không thể nhúng nguồn này ở đây.",
-    "iframe_title": "Nội dung được nhúng"
+    "iframe_title": "Nội dung được nhúng",
+    "show_as_link": "Hiển thị dưới dạng liên kết",
+    "no_preview": "Không có bản xem trước cho liên kết này."
   },
   "page_query_block": {
     "loading": "Đang tải trang",

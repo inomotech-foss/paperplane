@@ -9,6 +9,7 @@ import { observer } from "mobx-react";
 // plane imports
 import type { TEmbedRenderProps } from "@plane/editor";
 import { useTranslation } from "@plane/i18n";
+import { getSharePointEmbedUrl, isSharePointUrl } from "@plane/utils";
 import { Button } from "@makeplane/propel/components/button";
 import { Field } from "@makeplane/propel/components/field";
 import { Input, InputGroup } from "@makeplane/propel/components/input";
@@ -38,7 +39,7 @@ function parseEmbeddableUrl(url: string | null): URL | null {
  * The allowlist is compared on the origin alone, so a path or trailing slash
  * in either side can neither widen nor narrow what actually gets framed.
  */
-function isOriginAllowed(origin: string, allowedOrigins: string[] | undefined): boolean {
+export function isOriginAllowed(origin: string, allowedOrigins: string[] | undefined): boolean {
   if (!allowedOrigins?.length) return false;
   const target = origin.toLowerCase();
   return allowedOrigins.some((entry) => {
@@ -57,7 +58,7 @@ function resolveDimension(value: string | null, fallback: string): string {
 }
 
 export const PageEmbedBlock = observer(function PageEmbedBlock(props: TEmbedRenderProps) {
-  const { url, width, height, onUrlChange } = props;
+  const { url, width, height, title, onUrlChange, onShowAsLink } = props;
   const { config } = useInstance();
   const { t } = useTranslation();
   const [inputValue, setInputValue] = useState("");
@@ -111,23 +112,38 @@ export const PageEmbedBlock = observer(function PageEmbedBlock(props: TEmbedRend
     );
   }
 
+  // SharePoint refuses to have its ordinary pages framed, only its file viewer.
+  const frameUrl = isSharePointUrl(parsedUrl.href) ? getSharePointEmbedUrl(parsedUrl.href) : parsedUrl.href;
   const allowed = isOriginAllowed(parsedUrl.origin, config?.external_embed_allowed_origins);
   const link = (
-    <a
-      href={parsedUrl.href}
-      target="_blank"
-      rel="noreferrer noopener"
-      className="truncate text-13 text-link-primary hover:underline"
-    >
-      {parsedUrl.href}
-    </a>
+    <div className="flex items-center justify-between gap-3">
+      <a
+        href={parsedUrl.href}
+        target="_blank"
+        rel="noreferrer noopener"
+        className="min-w-0 truncate text-13 text-link-primary hover:underline"
+      >
+        {title || parsedUrl.href}
+      </a>
+      {onShowAsLink && (
+        <button
+          type="button"
+          onClick={onShowAsLink}
+          className="shrink-0 cursor-pointer text-11 text-tertiary transition-colors hover:text-primary"
+        >
+          {t("page_embed.show_as_link")}
+        </button>
+      )}
+    </div>
   );
 
-  if (!allowed) {
+  if (!allowed || !frameUrl) {
     return (
       <div className="space-y-1 rounded-md border border-subtle px-3 py-2">
         {link}
-        <p className="text-11 text-tertiary">{t("page_embed.origin_not_allowed")}</p>
+        <p className="text-11 text-tertiary">
+          {t(allowed ? "page_embed.no_preview" : "page_embed.origin_not_allowed")}
+        </p>
       </div>
     );
   }
@@ -135,15 +151,17 @@ export const PageEmbedBlock = observer(function PageEmbedBlock(props: TEmbedRend
   return (
     <div className="space-y-1.5">
       <iframe
-        src={parsedUrl.href}
+        src={frameUrl}
         // Only an allowlisted origin ever reaches this iframe; every other
         // origin renders as a plain link above, so a stored URL cannot use
         // the sandbox's allow-same-origin to script this page's parent.
+        // allow-forms is for SharePoint, whose viewer opens Office files by
+        // posting a form inside its own frame.
         // oxlint-disable-next-line react/iframe-missing-sandbox, react-doctor/iframe-missing-sandbox
-        sandbox="allow-scripts allow-same-origin"
+        sandbox="allow-scripts allow-same-origin allow-forms"
         referrerPolicy="no-referrer"
         loading="lazy"
-        title={t("page_embed.iframe_title")}
+        title={title || t("page_embed.iframe_title")}
         style={{ width: resolveDimension(width, DEFAULT_WIDTH), height: resolveDimension(height, DEFAULT_HEIGHT) }}
         className="rounded-md border border-subtle"
       />

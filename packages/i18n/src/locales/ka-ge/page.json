@@ -176,7 +176,9 @@
     "invalid_url_error": "შეიყვანეთ სწორი http ან https URL",
     "empty_state": "ჯერ ჩაშენება არ დამატებულა",
     "origin_not_allowed": "ამ წყაროს ჩაშენება აქ დაუშვებელია.",
-    "iframe_title": "ჩაშენებული კონტენტი"
+    "iframe_title": "ჩაშენებული კონტენტი",
+    "show_as_link": "ბმულად ჩვენება",
+    "no_preview": "ამ ბმულისთვის გადახედვა მიუწვდომელია."
   },
   "page_query_block": {
     "loading": "გვერდები იტვირთება",

@@ -176,7 +176,9 @@
     "invalid_url_error": "Geçerli bir http veya https URL'si girin",
     "empty_state": "Henüz herhangi bir içerik gömülmedi",
     "origin_not_allowed": "Bu kaynak buraya gömülemez.",
-    "iframe_title": "Gömülü içerik"
+    "iframe_title": "Gömülü içerik",
+    "show_as_link": "Bağlantı olarak göster",
+    "no_preview": "Bu bağlantı için önizleme yok."
   },
   "page_query_block": {
     "loading": "Sayfalar yükleniyor",

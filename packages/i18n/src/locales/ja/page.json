@@ -176,7 +176,9 @@
     "invalid_url_error": "有効なhttpまたはhttpsのURLを入力してください",
     "empty_state": "埋め込みはまだ追加されていません",
     "origin_not_allowed": "このオリジンはここに埋め込むことができません。",
-    "iframe_title": "埋め込みコンテンツ"
+    "iframe_title": "埋め込みコンテンツ",
+    "show_as_link": "リンクとして表示",
+    "no_preview": "このリンクのプレビューは利用できません。"
   },
   "page_query_block": {
     "loading": "ページを読み込んでいます",
