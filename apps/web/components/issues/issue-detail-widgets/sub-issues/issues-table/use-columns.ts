@@ -38,6 +38,6 @@ export const useSubWorkItemTable = (projectId: string, parentIssueId: string) =>
     otherIds,
     columns,
     canShowTable: columns.length > 0,
-    showsTable: showsSubWorkItemTable(filters?.displayFilters?.layout, columns.length),
+    showsTable: showsSubWorkItemTable(filters?.displayFilters?.layout, columns),
   };
 };

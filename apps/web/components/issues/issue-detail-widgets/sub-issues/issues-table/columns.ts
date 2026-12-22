@@ -54,8 +54,11 @@ export const sumNumbers = (values: (TIssueCustomPropertyValue | undefined)[]): n
 };
 
 /**
- * Whether the children show as a table. A layout picked by the person wins; otherwise
- * children with fields of their own (line items) show as a table, the rest as a list.
+ * Whether the children show as a table. A layout picked by the person wins; otherwise only
+ * line items do: children with a calculated field, such as a total of quantity times price.
+ * Other children (the quotes of a deal) can have many fields, so they start as a list.
  */
-export const showsSubWorkItemTable = (layout: EIssueLayoutTypes | undefined, columnCount: number) =>
-  layout === undefined ? columnCount > 0 : layout === EIssueLayoutTypes.SPREADSHEET && columnCount > 0;
+export const showsSubWorkItemTable = (layout: EIssueLayoutTypes | undefined, columns: TIssueCustomProperty[]) =>
+  layout === undefined
+    ? columns.some((property) => property.derivation === "FORMULA")
+    : layout === EIssueLayoutTypes.SPREADSHEET && columns.length > 0;

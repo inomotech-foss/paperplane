@@ -78,11 +78,16 @@ describe("sub-work item table", () => {
     expect(sumNumbers([null, undefined])).toBeUndefined();
   });
 
-  it("shows a table for children with fields, unless the list is picked", () => {
-    expect(showsSubWorkItemTable(undefined, 3)).toBe(true);
-    expect(showsSubWorkItemTable(undefined, 0)).toBe(false);
-    expect(showsSubWorkItemTable(EIssueLayoutTypes.LIST, 3)).toBe(false);
-    expect(showsSubWorkItemTable(EIssueLayoutTypes.SPREADSHEET, 3)).toBe(true);
-    expect(showsSubWorkItemTable(EIssueLayoutTypes.SPREADSHEET, 0)).toBe(false);
+  it("shows a table for line items only, unless the person picks a layout", () => {
+    const amount = property({ id: "amount", issue_types: ["quote"] });
+    const net = property({ id: "net", issue_types: ["quote"], derivation: "ROLLUP" });
+    const total = property({ id: "total", issue_types: ["line"], derivation: "FORMULA" });
+
+    expect(showsSubWorkItemTable(undefined, [amount, total])).toBe(true);
+    expect(showsSubWorkItemTable(undefined, [amount, net])).toBe(false);
+    expect(showsSubWorkItemTable(undefined, [])).toBe(false);
+    expect(showsSubWorkItemTable(EIssueLayoutTypes.LIST, [total])).toBe(false);
+    expect(showsSubWorkItemTable(EIssueLayoutTypes.SPREADSHEET, [amount])).toBe(true);
+    expect(showsSubWorkItemTable(EIssueLayoutTypes.SPREADSHEET, [])).toBe(false);
   });
 });
