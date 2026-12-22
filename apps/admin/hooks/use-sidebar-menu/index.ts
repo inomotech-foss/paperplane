@@ -22,6 +22,7 @@ export function useSidebarMenu(): TSidebarMenuItem[] {
     coreSidebarMenuLinks.users,
     { ...coreSidebarMenuLinks.ai, description: t("instance_ai.sidebar_description") },
     coreSidebarMenuLinks.image,
+    coreSidebarMenuLinks.embeds,
     coreSidebarMenuLinks["rate-limits"],
   ];
 }

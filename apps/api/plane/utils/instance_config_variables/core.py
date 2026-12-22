@@ -399,6 +399,17 @@ unsplash_config_variables = [
     },
 ]
 
+embed_config_variables = [
+    {
+        # Origins the editor's embed block may render in an iframe. Anything
+        # else is shown as a link instead.
+        "key": "EXTERNAL_EMBED_ALLOWED_ORIGINS",
+        "value": os.environ.get("EXTERNAL_EMBED_ALLOWED_ORIGINS", "https://miro.com"),
+        "category": "EMBED",
+        "is_encrypted": False,
+    },
+]
+
 core_config_variables = [
     *authentication_config_variables,
     *workspace_management_config_variables,
@@ -411,4 +422,5 @@ core_config_variables = [
     *smtp_config_variables,
     *llm_config_variables,
     *unsplash_config_variables,
+    *embed_config_variables,
 ]

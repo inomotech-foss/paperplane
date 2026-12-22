@@ -48,6 +48,15 @@ def get_configuration_value(keys, decrypt=True):
     return tuple(environment_list)
 
 
+def parse_origins(raw):
+    """
+    Origins the editor may frame, from a comma and/or whitespace separated list.
+    A framed origin can reach into the page that frames it, so this is an
+    allowlist rather than a blocklist and an empty setting frames nothing.
+    """
+    return [origin.rstrip("/") for origin in (raw or "").replace(",", " ").split()]
+
+
 def get_ms365_configuration(decrypt=True):
     """Tenant ID, client ID and client secret of the Microsoft 365 app registration."""
     return get_configuration_value(

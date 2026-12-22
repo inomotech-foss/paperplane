@@ -25,6 +25,7 @@ export default [
     route("authentication/oidc", "./(all)/(dashboard)/authentication/oidc/page.tsx"),
     route("ai", "./(all)/(dashboard)/ai/page.tsx"),
     route("image", "./(all)/(dashboard)/image/page.tsx"),
+    route("embeds", "./(all)/(dashboard)/embeds/page.tsx"),
     route("rate-limits", "./(all)/(dashboard)/rate-limits/page.tsx"),
     route("oauth-applications", "./(all)/(dashboard)/oauth-applications/page.tsx"),
   ]),

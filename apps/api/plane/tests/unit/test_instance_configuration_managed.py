@@ -53,3 +53,37 @@ class TestManagedInstanceConfiguration:
 
         assert InstanceConfiguration.objects.get(key="OIDC_ISSUER").value == "https://issuer"
         assert InstanceConfiguration.objects.get(key="ENABLE_MAGIC_LINK_LOGIN").value == "1"
+
+
+@pytest.mark.unit
+@pytest.mark.django_db
+class TestEmbedAllowedOrigins:
+    KEY = "EXTERNAL_EMBED_ALLOWED_ORIGINS"
+
+    def origins(self, client):
+        return client.get("/api/instances/").json()["config"]["external_embed_allowed_origins"]
+
+    def test_defaults_to_the_environment(self, instance_admin_client, monkeypatch):
+        monkeypatch.delenv(self.KEY, raising=False)
+        assert self.origins(instance_admin_client) == ["https://miro.com"]
+
+    def test_edit_applies_at_once(self, instance_admin_client):
+        InstanceConfiguration.objects.create(key=self.KEY, value="https://miro.com", category="EMBED")
+        assert self.origins(instance_admin_client) == ["https://miro.com"]
+
+        response = instance_admin_client.patch(
+            reverse("instance-configuration"),
+            data={self.KEY: "https://miro.com\nhttps://contoso.sharepoint.com/, https://a.example"},
+            format="json",
+        )
+        assert response.status_code == 200
+        assert self.origins(instance_admin_client) == [
+            "https://miro.com",
+            "https://contoso.sharepoint.com",
+            "https://a.example",
+        ]
+
+    @pytest.mark.parametrize("value", ["", None])
+    def test_empty_allows_nothing(self, instance_admin_client, value):
+        InstanceConfiguration.objects.create(key=self.KEY, value=value, category="EMBED")
+        assert self.origins(instance_admin_client) == []

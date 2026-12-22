@@ -21,7 +21,7 @@ from plane.db.models import Workspace
 from plane.license.api.permissions import InstanceAdminPermission
 from plane.license.api.serializers import InstanceSerializer
 from plane.license.models import Instance
-from plane.license.utils.instance_value import get_configuration_value
+from plane.license.utils.instance_value import get_configuration_value, parse_origins
 from plane.utils.email.transport import is_email_configured
 from plane.utils.llm import is_llm_configured
 from plane.utils.cache import cache_response, invalidate_cache
@@ -66,6 +66,7 @@ class InstanceEndpoint(BaseAPIView):
             ENABLE_EMAIL_PASSWORD,
             SLACK_CLIENT_ID,
             UNSPLASH_ACCESS_KEY,
+            EXTERNAL_EMBED_ALLOWED_ORIGINS,
         ) = get_configuration_value(
             [
                 {
@@ -120,6 +121,10 @@ class InstanceEndpoint(BaseAPIView):
                     "key": "UNSPLASH_ACCESS_KEY",
                     "default": os.environ.get("UNSPLASH_ACCESS_KEY", ""),
                 },
+                {
+                    "key": "EXTERNAL_EMBED_ALLOWED_ORIGINS",
+                    "default": os.environ.get("EXTERNAL_EMBED_ALLOWED_ORIGINS", "https://miro.com"),
+                },
             ]
         )
 
@@ -160,7 +165,7 @@ class InstanceEndpoint(BaseAPIView):
 
         data["instance_changelog_url"] = settings.INSTANCE_CHANGELOG_URL
         data["diagram_embed_origin"] = settings.DIAGRAM_EMBED_ORIGIN
-        data["external_embed_allowed_origins"] = settings.EXTERNAL_EMBED_ALLOWED_ORIGINS
+        data["external_embed_allowed_origins"] = parse_origins(EXTERNAL_EMBED_ALLOWED_ORIGINS)
         data["is_self_managed"] = settings.IS_SELF_MANAGED
 
         instance_data = serializer.data
