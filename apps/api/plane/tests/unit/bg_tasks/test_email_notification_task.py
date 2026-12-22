@@ -159,6 +159,27 @@ def test_a_page_body_mention_names_the_page_and_shows_the_snippet(project, recei
     assert "in a comment" not in html
 
 
+def test_a_review_request_says_so(project, receiver, create_user, smtp):
+    page = Page.objects.create(name="Security policy", workspace=project.workspace, owned_by=create_user)
+    data = {
+        "page": {"id": str(page.id), "name": page.name, "project_id": str(project.id)},
+        "review": {"snippet": "please check section 2"},
+    }
+
+    send_page_mention_email(
+        page_id=str(page.id),
+        notification_data={str(create_user.id): [data]},
+        receiver_id=str(receiver.id),
+        email_notification_ids=[],
+    )
+
+    assert mail.outbox[0].subject == "Review requested: Security policy"
+    html = mail.outbox[0].alternatives[0][0]
+    assert "requested your review" in html
+    assert "please check section 2" in html
+    assert "mentioned" not in html
+
+
 def test_payload_keeps_the_first_activity_time_per_actor():
     payload = create_payload(
         {
